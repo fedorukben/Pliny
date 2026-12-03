@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bound collection · Pliny</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="/assets/css/pliny.css">
+<style>
+  .title-page { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.2rem; padding: 4rem 1rem; }
+  .title-page img { width: 9rem; }
+  .title-page h1 { font-weight: 400; font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1.05; margin: .4rem 0; }
+  .title-page .muted { color: var(--muted); font-style: italic; }
+  .bar { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; padding: 1.5rem 0; }
+  .book { display: flex; flex-direction: column; gap: 3.5rem; align-items: center; padding-bottom: 6rem; }
+  .book .letter { width: 100%; }
+  .book .letter.mine { margin-left: 0; }
+  @media print { .title-page img { filter: brightness(0); } }
+</style>
+<script src="/assets/js/config.js"></script>
+</head>
+<body>
+<div class="bar no-print wrap"><a class="btn ghost" href="/desk.html">Back to your desk</a><button class="btn" onclick="print()">Print or save as PDF</button></div>
+<main class="wrap" id="book"><p class="empty">Gathering your letters…</p></main>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const C = window.PLINY_CONFIG;
+const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, storageKey: "pliny-auth" } });
+const root = document.getElementById("book");
+const t = new URLSearchParams(location.search).get("t");
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = d => new Date(d).toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" });
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { root.replaceChildren(el("p", "empty", "Please sign in on your desk first.")); return; }
+  const [{ data: th }, { data: m }, { data: letters }] = await Promise.all([
+    sb.from("pliny_threads").select("id,topic_slug,created_at,pliny_topics(title,subject)").eq("id", t).maybeSingle(),
+    sb.from("pliny_members").select("name").eq("user_id", session.user.id).maybeSingle(),
+    sb.from("pliny_letters").select("author,body,created_at,deliver_at,photos").eq("thread_id", t).order("created_at"),
+  ]);
+  if (!th) { root.replaceChildren(el("p", "empty", "That correspondence wasn't found.")); return; }
+  document.title = `${th.pliny_topics.title} · Pliny`;
+  const tp = el("section", "title-page");
+  const img = el("img"); img.src = "/assets/img/mark-offwhite.svg"; img.alt = "";
+  const last = letters[letters.length - 1];
+  tp.append(img, el("p", "eyebrow", th.pliny_topics.subject), el("h1", null, th.pliny_topics.title),
+    el("p", null, `Letters between ${m?.name || "a correspondent"} and Pliny`),
+    el("p", "muted", `${fmt(th.created_at)} to ${fmt(last ? (last.author === "student" ? last.created_at : last.deliver_at) : th.created_at)}`),
+    el("p", "muted", `${letters.length} letter${letters.length === 1 ? "" : "s"}`));
+  const book = el("div", "book");
+  for (const l of letters) {
+    const mine = l.author === "student";
+    const a = el("article", "paper letter" + (mine ? " mine" : ""));
+    const head = el("div", "letter-head"); head.append(el("span", "who", mine ? `From ${m?.name || "you"}` : "From Pliny"), el("time", null, fmt(mine ? l.created_at : l.deliver_at)));
+    a.append(head, el("div", "body", l.body));
+    if ((l.photos || []).length) a.append(el("p", "ok", `${l.photos.length} photo${l.photos.length === 1 ? "" : "s"} enclosed.`));
+    book.append(a);
+  }
+  root.replaceChildren(tp, book);
+})();
+</script>
+</body>
+</html>

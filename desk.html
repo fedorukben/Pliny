@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your desk · Pliny</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2E1630">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="/assets/css/pliny.css">
+<script src="/assets/js/config.js"></script>
+</head>
+<body>
+<header class="wrap site-head">
+  <a class="lockup" href="/" aria-label="Pliny, home"><img src="/assets/img/lockup-offwhite.svg" alt="Pliny"></a>
+  <nav aria-label="Account" id="acct" hidden>
+    <span id="who" class="hide-sm"></span>
+    <button class="linkish caps" id="open-settings" style="font-size:.74rem;letter-spacing:.2em;color:var(--muted);text-decoration:none">Settings</button>
+    <button class="linkish caps" id="sign-out" style="font-size:.74rem;letter-spacing:.2em;color:var(--muted);text-decoration:none">Sign out</button>
+  </nav>
+</header>
+
+<main class="wrap" id="app" aria-live="polite">
+  <p class="empty">Opening your desk…</p>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" class="paper card" id="settings-form">
+    <h2>Settings</h2>
+    <div class="field"><label for="set-name">What Pliny calls you</label><input id="set-name" type="text" maxlength="60" required autocomplete="given-name"></div>
+    <label class="check"><input type="checkbox" id="set-notices"> <span>Email me when a letter arrives</span></label>
+    <p class="err" id="set-err" hidden></p>
+    <div class="row" style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.4rem">
+      <button class="btn" id="set-save" value="save">Save</button>
+      <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="new-thread">
+  <div class="paper card">
+    <h2>Begin a correspondence</h2>
+    <p>Choose the question you'd like to think about. Pliny's first letter arrives at once.</p>
+    <div class="topic-pick" id="topic-pick"></div>
+    <p class="err" id="new-err" hidden></p>
+    <form method="dialog" style="margin-top:1.4rem"><button class="btn ghost">Not now</button></form>
+  </div>
+</dialog>
+
+<script type="module" src="/assets/js/desk.js"></script>
+</body>
+</html>

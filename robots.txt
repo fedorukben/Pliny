@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /desk.html
+Disallow: /collection.html
+Sitemap: https://pliny.fedoruk.ca/sitemap.xml
