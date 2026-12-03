@@ -13,14 +13,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="/assets/css/pliny.css?v=6306016">
+<link rel="stylesheet" href="/assets/css/pliny.css?v=5d4341c">
 <script src="/assets/js/config.js"></script>
 </head>
 <body>
 <header class="wrap site-head">
   <a class="lockup" href="/" aria-label="Pliny, home"><img src="/assets/img/lockup-offwhite.svg" alt="Pliny"></a>
   <nav aria-label="Account" id="acct" hidden>
-    <span id="who" class="hide-sm" style="color:var(--off)"></span>
+    <span id="who" class="who-line" style="color:var(--off)"></span>
     <a href="/album.html">Album</a>
     <a href="/admin.html" id="admin-link" hidden>Postmaster</a>
     <button id="open-settings">Settings</button>
@@ -36,6 +36,7 @@
   <form method="dialog" class="paper card" id="settings-form">
     <h2>Settings</h2>
     <div class="field"><label for="set-name">What Pliny calls you</label><input id="set-name" type="text" maxlength="60" required autocomplete="given-name"></div>
+    <div id="set-mark"></div>
     <p class="plan-line" id="set-plan"></p>
     <div id="set-post"></div>
     <p class="fine">A new choice applies to the next letter you send.</p>
@@ -75,6 +76,6 @@
   </div>
 </dialog>
 
-<script type="module" src="/assets/js/desk.js?v=6306016"></script>
+<script type="module" src="/assets/js/desk.js?v=5d4341c"></script>
 </body>
 </html>

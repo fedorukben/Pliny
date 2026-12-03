@@ -53,6 +53,10 @@ Pliny reads each person's Cicero plan (`auth.users.raw_app_meta_data.plan`, writ
 
 Postcards, three photos per letter, recall and the album are for everyone. Limits live in `pliny_plan_limits()`; upgrades link to Cicero's pricing page.
 
+## Personal marks
+
+On first sign-in each member picks one of eight traced coin faces (`assets/img/faces/`) and a ground colour (Pompeian red, lapis, verdigris, ochre, slate or umber; never aubergine, which is Pliny's). The pair is stored in `pliny_members.avatar_face` / `avatar_bg` (`supabase/pliny_v6_avatars.sql`) and shows beside their name and as the seal on their letters. Members who joined earlier are asked once. It can be changed in Settings. The faces carry no names.
+
 ## Sharing a problem
 
 "Share this problem" on the desk makes a link (`/problem.html?i=CODE`) that shows the problem and the sender's first name. "Begin" sends the friend to the desk with that number ready to start. `pliny_invites` counts how often each link is opened and begun.

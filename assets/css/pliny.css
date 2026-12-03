@@ -594,3 +594,27 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
   .title-page { break-after: page; color: #000 !important; }
   .title-page .muted { color: #444 !important; }
 }
+
+/* ---------- personal marks ---------- */
+.mark { display: inline-grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; overflow: hidden; flex: none;
+  box-shadow: inset 0 0 0 2px rgba(232,220,203,.22); }
+.mark img { width: auto; height: 78%; max-width: 78%; object-fit: contain; display: block; }
+.mark-sm { width: 1.9rem; height: 1.9rem; }
+.mark-lg { width: 8.5rem; height: 8.5rem; box-shadow: 0 8px 20px rgba(0,0,0,.28), inset 0 0 0 4px rgba(232,220,203,.2); }
+.who-line { display: inline-flex; align-items: center; gap: .55rem; }
+@media (max-width: 640px) { .who-line > span:last-child { display: none; } }
+.mark-pick { border: 0; margin: .4rem 0 1.4rem; padding: 0; text-align: left; }
+.mark-pick legend { font-family: var(--display); font-size: .74rem; letter-spacing: .22em; text-transform: uppercase; margin-bottom: .2rem; padding: 0; }
+.mark-pick-body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.2rem; align-items: center; }
+@media (max-width: 520px) { .mark-pick-body { grid-template-columns: 1fr; justify-items: center; } }
+.mark-faces { display: grid; grid-template-columns: repeat(4, 3.2rem); gap: .5rem; }
+.mark-opt, .ground-opt { position: relative; cursor: pointer; display: grid; place-items: center; }
+.mark-opt input, .ground-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.mark-opt .mark { width: 3.2rem; height: 3.2rem; transition: transform .2s var(--ease), box-shadow .2s; }
+.mark-opt:hover .mark { transform: scale(1.06); }
+.mark-opt:has(input:checked) .mark, .ground-opt:has(input:checked) .swatch { box-shadow: 0 0 0 2px var(--off, #E8DCCB), 0 0 0 4px var(--aub); }
+.mark-opt:has(input:focus-visible) .mark, .ground-opt:has(input:focus-visible) .swatch { outline: 2px solid var(--aub); outline-offset: 5px; }
+.mark-grounds { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .9rem; }
+.ground-opt .swatch { display: block; width: 1.7rem; height: 1.7rem; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(232,220,203,.25); }
+.letter .seal-mine { position: absolute; right: clamp(1rem, 4vw, 2.6rem); bottom: -1.8rem; width: 4rem; height: 4rem;
+  box-shadow: 0 6px 14px rgba(0,0,0,.35), inset 0 0 0 3px rgba(232,220,203,.16); }

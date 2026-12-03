@@ -1,6 +1,7 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=6306016";
+import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=5d4341c";
+import { FACES, GROUNDS, groundColour, faceSrc } from "./marks.js?v=5d4341c";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
@@ -126,6 +127,50 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") document.que
 const tinyStamp = (state = "fresh") => h("span", { class: "tiny-stamp", html: iconHTML(state, 16), "aria-hidden": "true" });
 const ENVELOPE = `<svg viewBox="0 0 120 84" aria-hidden="true"><rect x="2" y="2" width="116" height="80" rx="4" fill="none" stroke="#E8DCCB" stroke-width="3"/><path d="M6 6 L60 46 L114 6" fill="none" stroke="#E8DCCB" stroke-width="3" stroke-linejoin="round"/><path d="M6 78 L46 40 M114 78 L74 40" fill="none" stroke="#E8DCCB" stroke-width="2" opacity=".6"/><circle cx="60" cy="46" r="13" fill="#E8DCCB"/><circle cx="60" cy="46" r="7" fill="none" stroke="#2E1630" stroke-width="2"/></svg>`;
 
+// ---------- personal marks ----------
+// A member's mark: their chosen coin face on their chosen ground. It sits beside their name and seals their letters.
+function markEl(face, bg, cls = "mark") {
+  return h("span", { class: cls, style: `background:${groundColour(bg)}`, "aria-hidden": "true" }, h("img", { src: faceSrc(face || 1), alt: "" }));
+}
+function setWho() {
+  const who = document.getElementById("who"), m = S.member;
+  who.replaceChildren(m.avatar_face ? markEl(m.avatar_face, m.avatar_bg, "mark mark-sm") : "", h("span", {}, m.name));
+}
+// The chooser: eight faces, six grounds, and a large preview of the seal they make.
+function markPicker(prefix, face, bg) {
+  const st = { face: face || FACES[Math.floor(Math.random() * FACES.length)], bg: bg || GROUNDS[Math.floor(Math.random() * GROUNDS.length)].k };
+  const preview = h("div", { class: "mark-preview" });
+  const faces = h("div", { class: "mark-faces", role: "radiogroup", "aria-label": "Face" });
+  const grounds = h("div", { class: "mark-grounds", role: "radiogroup", "aria-label": "Colour" });
+  const draw = () => {
+    preview.replaceChildren(markEl(st.face, st.bg, "mark mark-lg"));
+    faces.replaceChildren(...FACES.map(n => h("label", { class: "mark-opt" },
+      h("input", { type: "radio", name: prefix + "-face", value: n, checked: n === st.face, "aria-label": `Face ${n}`, onchange: () => { st.face = n; draw(); } }),
+      markEl(n, st.bg))));
+    grounds.replaceChildren(...GROUNDS.map(g => h("label", { class: "ground-opt", title: g.name },
+      h("input", { type: "radio", name: prefix + "-bg", value: g.k, checked: g.k === st.bg, "aria-label": g.name, onchange: () => { st.bg = g.k; draw(); } }),
+      h("span", { class: "swatch", style: `background:${g.c}` }))));
+  };
+  draw();
+  const el = h("fieldset", { class: "mark-pick" }, h("legend", {}, "Your mark"),
+    h("p", { class: "fine", style: "margin:0 0 .8rem" }, "Choose a face and a colour. It seals every letter you send."),
+    h("div", { class: "mark-pick-body" }, preview, h("div", {}, faces, grounds)));
+  return { el, value: () => ({ avatar_face: st.face, avatar_bg: st.bg }) };
+}
+// For members who set up their desk before marks existed: choose once, then on to the desk.
+function renderChooseMark() {
+  const pick = markPicker("first"), err = h("p", { class: "err", hidden: true }), go = h("button", { class: "btn" }, "Seal it");
+  const form = h("form", { class: "paper card", onsubmit: async ev => {
+    ev.preventDefault(); go.disabled = true; err.hidden = true;
+    const v = pick.value();
+    const { error } = await sb.from("pliny_members").update(v).eq("user_id", S.session.user.id);
+    go.disabled = false;
+    if (error) { err.textContent = friendly(error); err.hidden = false; return; }
+    Object.assign(S.member, v); boot();
+  } }, h("p", { class: "eyebrow", style: "color:var(--muted-ink)" }, "Something new"), h("h2", {}, "Choose your mark."), pick.el, err, go);
+  app.replaceChildren(h("div", { style: "display:grid;place-items:center;padding:3rem 0 6rem" }, form));
+}
+
 // ---------- boot ----------
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") { location.replace("/"); return; } // signed out here or in another tab: back to the front page
@@ -149,7 +194,8 @@ async function boot() {
   const { data: m } = await sb.from("pliny_members").select("*").eq("user_id", S.session.user.id).maybeSingle();
   S.member = m;
   if (!m || !m.adult_confirmed) return renderSetup();
-  document.getElementById("who").textContent = m.name;
+  if (!m.avatar_face) return renderChooseMark();
+  setWho();
   sb.rpc("pliny_is_admin").then(({ data }) => { document.getElementById("admin-link").hidden = !data; });
   await loadDesk();
   const pending = beginPending();
@@ -193,19 +239,21 @@ function renderSetup() {
   const name = h("input", { id: "name", type: "text", maxlength: "60", required: true, autocomplete: "given-name", value: S.member?.name || "" });
   const adult = h("input", { type: "checkbox", required: true });
   const notices = h("input", { type: "checkbox", checked: true });
+  const pick = markPicker("setup", S.member?.avatar_face, S.member?.avatar_bg);
   const go = h("button", { class: "btn" }, "Set up my desk");
   const form = h("form", { class: "paper card", onsubmit: async ev => {
     ev.preventDefault(); err.hidden = true; go.disabled = true;
     const speed = form.querySelector('input[name="setup-post"]:checked')?.value || "regular";
-    const row = { user_id: S.session.user.id, name: name.value.trim(), adult_confirmed: adult.checked, email_notices: notices.checked, post_speed: speed };
+    const row = { user_id: S.session.user.id, name: name.value.trim(), adult_confirmed: adult.checked, email_notices: notices.checked, post_speed: speed, ...pick.value() };
     const { error } = await sb.from("pliny_members").upsert(row);
     go.disabled = false;
     if (error) { err.textContent = friendly(error); err.hidden = false; return; }
-    S.member = row; document.getElementById("who").textContent = row.name; await loadDesk(true);
+    S.member = row; setWho(); await loadDesk(true);
   } },
     h("p", { class: "eyebrow", style: "color:var(--muted-ink)" }, "Welcome"),
     h("h2", {}, "Before the first letter."),
     h("div", { class: "field" }, h("label", { for: "name" }, "What should Pliny call you?"), name),
+    pick.el,
     postPicker("setup-post", S.member?.post_speed),
     h("label", { class: "check" }, adult, h("span", {}, "I am 18 or older.")),
     h("label", { class: "check" }, notices, h("span", {}, "Email me when a letter arrives.")),
@@ -303,7 +351,8 @@ async function showThread(id) {
       h("div", { class: "body" }, l.body),
       (l.photos || []).length ? h("div", { class: "photos" }, l.photos.map(p => urls[p] ? h("a", { href: urls[p], target: "_blank", rel: "noopener" }, h("img", { src: urls[p], alt: "Photo enclosed with your letter" })) : null)) : null,
       mine ? null : reportLink(l),
-      mine ? null : h("div", { class: "seal", "aria-hidden": "true" }, h("img", { src: "/assets/img/mark-offwhite.svg", alt: "" })));
+      mine ? (S.member?.avatar_face ? markEl(S.member.avatar_face, S.member.avatar_bg, "seal seal-mine") : null)
+           : h("div", { class: "seal", "aria-hidden": "true" }, h("img", { src: "/assets/img/mark-offwhite.svg", alt: "" })));
   });
 
   let tail;
@@ -512,6 +561,8 @@ function openSettings() {
   document.getElementById("set-name").value = S.member.name;
   document.getElementById("set-notices").checked = !!S.member.email_notices;
   document.getElementById("set-post").replaceChildren(postPicker("set-post-speed", S.member.post_speed));
+  openSettings.pick = markPicker("set", S.member.avatar_face, S.member.avatar_bg);
+  document.getElementById("set-mark").replaceChildren(openSettings.pick.el);
   document.getElementById("set-plan").replaceChildren(
     h("span", {}, "Your plan: ", h("b", {}, PLAN_NAME[S.plan?.plan] || "Starter"), ` · ${S.plan?.open ?? 1} open at once · ${S.plan?.stamps ?? 2} express stamps each`),
     h("a", { href: PRICING, target: "_blank", rel: "noopener" }, S.plan?.plan === "ultra" ? "Manage on Cicero" : "Change plan on Cicero"));
@@ -523,8 +574,10 @@ document.getElementById("settings-form").addEventListener("submit", async ev => 
   ev.preventDefault();
   const name = document.getElementById("set-name").value.trim(), notices = document.getElementById("set-notices").checked, err = document.getElementById("set-err");
   const post_speed = document.querySelector('input[name="set-post-speed"]:checked')?.value || "regular";
-  const { error } = await sb.from("pliny_members").update({ name, email_notices: notices, post_speed }).eq("user_id", S.session.user.id);
+  const mark = openSettings.pick.value();
+  const { error } = await sb.from("pliny_members").update({ name, email_notices: notices, post_speed, ...mark }).eq("user_id", S.session.user.id);
   if (error) { err.textContent = friendly(error); err.hidden = false; return; }
-  S.member.name = name; S.member.email_notices = notices; S.member.post_speed = post_speed; document.getElementById("who").textContent = name;
+  Object.assign(S.member, { name, email_notices: notices, post_speed }, mark); setWho();
+  if (S.current) showThread(S.current);
   document.getElementById("settings").close();
 });
