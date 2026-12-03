@@ -377,7 +377,7 @@ function openNewThread() {
 
   const surprise = h("button", { type: "button", class: "btn ghost", disabled: full || !fresh.length, onclick: ev => begin(fresh[Math.floor(Math.random() * fresh.length)], ev.currentTarget) }, "Let Pliny choose");
 
-  pick.replaceChildren(
+  pick.replaceChildren(...[
     full ? h("p", { class: "err" }, "You have three correspondences open, which is the most at once. Close one to begin another.") : null,
     fresh.length ? h("div", {}, h("p", { class: "eyebrow ink" }, "Next in order"), h("div", { class: "topic-pick-grid" }, fresh.slice(0, 3).map(card))) : null,
     h("div", { class: "num-go" },
@@ -386,7 +386,7 @@ function openNewThread() {
     preview,
     h("details", { class: "browse" }, h("summary", {}, `Browse all ${S.topics.length}`),
       h("ol", { class: "browse-list" }, S.topics.map(t => h("li", {}, h("button", { type: "button", disabled: openSlugs.has(t.slug) || full, title: t.blurb, onclick: ev => begin(t, ev.currentTarget) },
-        h("span", { class: "no" }, `N° ${t.number}`), h("span", {}, t.title), begun.has(t.slug) ? h("span", { class: "seen" }, openSlugs.has(t.slug) ? "open" : "begun before") : null))))));
+        h("span", { class: "no" }, `N° ${t.number}`), h("span", {}, t.title), begun.has(t.slug) ? h("span", { class: "seen" }, openSlugs.has(t.slug) ? "open" : "begun before") : null)))))].filter(Boolean));
   if (!dlg.open) dlg.showModal();
 }
 async function closeThread(th) {

@@ -60,7 +60,7 @@ $$;
 -- The latest real letter (postcards don't take a turn).
 create or replace function public.pliny_last_letter(p_thread uuid)
 returns public.pliny_letters language sql stable set search_path = public as $$
-  select * from pliny_letters where thread_id = p_thread and kind = 'letter' order by created_at desc limit 1;
+  select * from pliny_letters where thread_id = p_thread and kind = 'letter' order by created_at desc, (author = 'student') desc limit 1;
 $$;
 
 drop function if exists public.pliny_start(text);

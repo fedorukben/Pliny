@@ -22,20 +22,30 @@ supabase/functions/pliny-postman/index.ts   The postman (Edge Function)
 
 ## How a letter moves
 
-1. **Begin.** `pliny_start()` opens a correspondence and delivers Pliny's opening letter at once.
-2. **Write back.** `pliny_send()` saves the student's letter. It only accepts one when Pliny's last letter has arrived, so the exchange stays one letter at a time.
-3. **Postman.** Every 15 minutes `pg_cron` calls the `pliny-postman` Edge Function. It has Claude write Pliny's reply to any waiting letter and dates it to arrive **two to four days later at about 8 a.m. Toronto time**. Row-level security hides a reply until that time.
-4. **Arrival.** When the time passes, the postman emails "A letter has arrived" through Resend. After nine quiet days it sends one "Still thinking?" note.
+1. **Begin.** The desk offers the next three problems by number, a box to jump to any number, "Let Pliny choose", and the full list. `pliny_start(number)` opens the correspondence and delivers the opening letter at once.
+2. **Write back.** `pliny_send()` saves the student's letter (one at a time) and fixes the arrival time from their chosen post: **leisurely** about five days, **regular** about three, **brisk** the next day. Leisurely and regular arrive about 8 a.m. Toronto time; nothing arrives sooner than about 24 hours.
+3. **Recall window.** For three hours the letter sits in the outbox, and `pliny_recall()` hands it back for revision (with any express stamp refunded).
+4. **Express stamps.** Each correspondence has three. One stamp brings the next reply in about a day, either ticked when sending or affixed later with `pliny_express()`.
+5. **Stuck?** If the student ticks "I'm stuck", a short postcard with one nudge is due the next morning. The full letter still comes on schedule. (No postcard when the letter itself is due within a day.)
+6. **Postman.** Every 15 minutes `pg_cron` calls the `pliny-postman` Edge Function. Once the recall window closes it has Claude write any postcard, then the letter, dated for the arrival time already set. Row-level security hides both until then.
+7. **In transit.** The desk shows the journey: in your outbox, at Pliny's desk, sealed, on the road to you, with the expected arrival date.
+8. **Arrival.** The postman emails when a letter or postcard arrives, and sends one "Still thinking?" note after nine quiet days.
 
-Pliny's voice and rules (never gives answers or proofs, follows the student's reasoning, one question per letter) are in the system prompt in `pliny-postman/index.ts`. Each correspondence's private destination and hints are the `notes` column in `seed_topics.sql`.
+Pliny's voice and rules are in the system prompt in `pliny-postman/index.ts`. The schema is `supabase/pliny.sql` followed by `supabase/pliny_v2.sql`.
+
+## The 150 problems
+
+Problems are numbered N° 1 to N° 150 and deliberately not labelled by subject. `problems/PROBLEMS.md` lists the numbers, titles and blurbs. The opening letters and **private notes (destinations, answers, hints)** live only in the `pliny_topics` table, never in this public repo: browsers can read every column of that table except `notes`. Keep the full source (Ben has it as `Pliny-150-Problems.md`) somewhere private.
+
+**Testing quickly:** run `insert into pliny_config values ('test_minutes', '5');` in the SQL editor. Letters then arrive about 5 minutes after sending, the recall window is 2 minutes and postcards come after 3. Delete that row for real timing.
 
 ## Setup checklist
 
-- **Edge Function secrets** (Supabase → Edge Functions → Secrets, Cicero project): `ANTHROPIC_API_KEY`, `RESEND_API_KEY`. Optional: `PLINY_FROM` (default `Pliny <pliny@notify.fedoruk.ca>`, the notify.fedoruk.ca domain is already verified in Resend), `PLINY_MODEL` (default `claude-sonnet-5-5`), `PLINY_DELAY_MINUTES` (testing only: replies arrive after this many minutes instead of days; delete it for real use).
+- **Edge Function secrets** (Supabase → Edge Functions → Secrets, Cicero project): `ANTHROPIC_API_KEY`, `RESEND_API_KEY`. Optional: `PLINY_FROM` (default `Pliny <pliny@notify.fedoruk.ca>`, the notify.fedoruk.ca domain is already verified in Resend), `PLINY_MODEL` (default `claude-sonnet-5-5`). For fast testing see `pliny_config` above.
 - **GitHub Pages:** Settings → Pages → Deploy from branch `main`, folder `/`. Custom domain `pliny.fedoruk.ca` (the `CNAME` file sets it), then tick Enforce HTTPS.
 - **DNS:** a `CNAME` record for `pliny` pointing to `fedorukben.github.io`.
 - **Sign-in codes:** Pliny uses Cicero's email sign-in with a typed code. Cicero's Supabase email template must include the code (`{{ .Token }}`).
 
-## Adding a correspondence
+## Adding a problem
 
-Add a row to `seed_topics.sql` (slug, title, subject, blurb, opening letter with `{name}`, private notes, sort) and run it in the SQL editor. It appears on the desk at once; also add a card to `index.html`.
+Insert a row into `pliny_topics` with the next `number` (and `sort` equal to it), a slug, title, blurb, opening letter (with `{name}` where the person's name goes) and private notes. It appears on the desk at once.
