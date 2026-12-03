@@ -20,6 +20,7 @@
   .book { display: flex; flex-direction: column; gap: 3.5rem; align-items: center; padding-bottom: 6rem; }
   .book .letter { width: 100%; }
   .book .letter.mine { margin-left: 0; }
+  .pc-copy .body { font-style: italic; }
   @media print { .title-page img { filter: brightness(0); } }
 </style>
 <script src="/assets/js/config.js"></script>
@@ -39,24 +40,25 @@ const fmt = d => new Date(d).toLocaleDateString(undefined, { month: "long", day:
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { root.replaceChildren(el("p", "empty", "Please sign in on your desk first.")); return; }
   const [{ data: th }, { data: m }, { data: letters }] = await Promise.all([
-    sb.from("pliny_threads").select("id,topic_slug,created_at,pliny_topics(title,subject)").eq("id", t).maybeSingle(),
+    sb.from("pliny_threads").select("id,topic_slug,created_at,pliny_topics(number,title)").eq("id", t).maybeSingle(),
     sb.from("pliny_members").select("name").eq("user_id", session.user.id).maybeSingle(),
-    sb.from("pliny_letters").select("author,body,created_at,deliver_at,photos").eq("thread_id", t).order("created_at"),
+    sb.from("pliny_letters").select("author,kind,body,created_at,deliver_at,photos").eq("thread_id", t).order("created_at"),
   ]);
   if (!th) { root.replaceChildren(el("p", "empty", "That correspondence wasn't found.")); return; }
-  document.title = `${th.pliny_topics.title} · Pliny`;
+  document.title = `N° ${th.pliny_topics.number}, ${th.pliny_topics.title} · Pliny`;
   const tp = el("section", "title-page");
   const img = el("img"); img.src = "/assets/img/mark-offwhite.svg"; img.alt = "";
   const last = letters[letters.length - 1];
-  tp.append(img, el("p", "eyebrow", th.pliny_topics.subject), el("h1", null, th.pliny_topics.title),
+  const count = letters.filter(l => l.kind !== "postcard").length;
+  tp.append(img, el("p", "eyebrow", `Problem N° ${th.pliny_topics.number}`), el("h1", null, th.pliny_topics.title),
     el("p", null, `Letters between ${m?.name || "a correspondent"} and Pliny`),
     el("p", "muted", `${fmt(th.created_at)} to ${fmt(last ? (last.author === "student" ? last.created_at : last.deliver_at) : th.created_at)}`),
-    el("p", "muted", `${letters.length} letter${letters.length === 1 ? "" : "s"}`));
+    el("p", "muted", `${count} letter${count === 1 ? "" : "s"}`));
   const book = el("div", "book");
   for (const l of letters) {
     const mine = l.author === "student";
-    const a = el("article", "paper letter" + (mine ? " mine" : ""));
-    const head = el("div", "letter-head"); head.append(el("span", "who", mine ? `From ${m?.name || "you"}` : "From Pliny"), el("time", null, fmt(mine ? l.created_at : l.deliver_at)));
+    const a = el("article", "paper letter" + (mine ? " mine" : "") + (l.kind === "postcard" ? " pc-copy" : ""));
+    const head = el("div", "letter-head"); head.append(el("span", "who", mine ? `From ${m?.name || "you"}` : l.kind === "postcard" ? "A postcard from Pliny" : "From Pliny"), el("time", null, fmt(mine ? l.created_at : l.deliver_at)));
     a.append(head, el("div", "body", l.body));
     if ((l.photos || []).length) a.append(el("p", "ok", `${l.photos.length} photo${l.photos.length === 1 ? "" : "s"} enclosed.`));
     book.append(a);

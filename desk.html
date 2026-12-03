@@ -34,6 +34,8 @@
   <form method="dialog" class="paper card" id="settings-form">
     <h2>Settings</h2>
     <div class="field"><label for="set-name">What Pliny calls you</label><input id="set-name" type="text" maxlength="60" required autocomplete="given-name"></div>
+    <div id="set-post"></div>
+    <p class="fine">A new choice applies to the next letter you send.</p>
     <label class="check"><input type="checkbox" id="set-notices"> <span>Email me when a letter arrives</span></label>
     <p class="err" id="set-err" hidden></p>
     <div class="row" style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.4rem">
@@ -46,7 +48,7 @@
 <dialog id="new-thread">
   <div class="paper card">
     <h2>Begin a correspondence</h2>
-    <p>Choose the question you'd like to think about. Pliny's first letter arrives at once.</p>
+    <p>The problems are numbered, so you can always say which one you're on. Pliny's first letter arrives at once.</p>
     <div class="topic-pick" id="topic-pick"></div>
     <p class="err" id="new-err" hidden></p>
     <form method="dialog" style="margin-top:1.4rem"><button class="btn ghost">Not now</button></form>

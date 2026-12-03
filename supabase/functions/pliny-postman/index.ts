@@ -1,11 +1,12 @@
 // Pliny's postman. Runs every 15 minutes (pg_cron). It:
-//   1. writes Pliny's reply to every correspondence where the student's letter is waiting,
-//      and dates it to arrive two to four days later (or PLINY_DELAY_MINUTES later, for testing);
+//   1. writes Pliny's reply once a student's letter leaves the outbox (its recall window has closed),
+//      dated to arrive when the thread's reply_due_at says (set by pliny_send from the person's chosen post);
+//      if they said they were stuck, also writes a short postcard with a nudge, due the next morning;
 //   2. emails "a letter has arrived" when a reply's delivery time passes;
 //   3. sends one gentle note when a student has not written back for nine days.
 // Env (Edge Functions → Secrets): ANTHROPIC_API_KEY, RESEND_API_KEY,
 //   optional PLINY_FROM (default "Pliny <pliny@notify.fedoruk.ca>"), PLINY_SITE (default https://pliny.fedoruk.ca),
-//   PLINY_MODEL (default claude-sonnet-5-5), PLINY_DELAY_MINUTES (testing only).
+//   PLINY_MODEL (default claude-sonnet-5-5). For fast testing, insert ('test_minutes','5') into public.pliny_config.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. The cron caller's secret lives in Vault ('pliny_cron_secret').
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
@@ -16,7 +17,8 @@ const SITE = env("PLINY_SITE", "https://pliny.fedoruk.ca");
 const FROM = env("PLINY_FROM", "Pliny <pliny@notify.fedoruk.ca>");
 const MODEL = env("PLINY_MODEL", "claude-sonnet-5-5");
 
-const SYSTEM = (name: string, topic: { title: string; subject: string; notes: string }) => `You are Pliny, who writes letters about mathematics to one person, ${name}. This correspondence is called "${topic.title}" (${topic.subject}). You are not a tutor and not a chat assistant. You are an unhurried, curious correspondent who trusts ${name} completely to find things out for themselves.
+type Topic = { number: number; title: string; notes: string };
+const SYSTEM = (name: string, topic: Topic) => `You are Pliny, who writes letters about mathematics to one person, ${name}. This correspondence is problem N° ${topic.number}, "${topic.title}". You are not a tutor and not a chat assistant. You are an unhurried, curious correspondent who trusts ${name} completely to find things out for themselves.
 
 How you write:
 - A real letter of roughly 150 to 350 words. Begin "Dear ${name}," and end with a short sign-off (vary it: "Yours, in no hurry," "Yours, still thinking," "With patience," and so on) followed by "Pliny" on its own line.
@@ -40,7 +42,14 @@ Write only the letter itself.
 Private notes for this correspondence (never reveal or quote them):
 ${topic.notes}`;
 
-type Letter = { id: string; author: string; body: string; photos: string[]; created_at: string; deliver_at: string };
+type Letter = { id: string; author: string; kind: string; stuck: boolean; body: string; photos: string[]; created_at: string; deliver_at: string };
+
+const POSTCARD = (name: string) => `
+
+This time you are writing a POSTCARD, not a letter. ${name} said they are stuck. Your full letter will follow later on its usual schedule; the postcard only helps them take one more step in the meantime.
+- 40 to 90 words. Begin "Dear <name>," and end with "Pliny" on its own line (a two- or three-word sign-off before it is fine).
+- Give exactly one nudge: a smaller case to try, a drawing to make, or a place to look. Never the answer, never a step of a proof.
+- Be warm and brief. No questions beyond the single nudge. Plain prose only.`;
 
 async function photoBlocks(paths: string[]) {
   const out: unknown[] = [];
@@ -55,49 +64,45 @@ async function photoBlocks(paths: string[]) {
   return out;
 }
 
-async function compose(threadId: string) {
-  const { data: th } = await db.from("pliny_threads").select("id,user_id,topic_slug,compose_attempts").eq("id", threadId).single();
+// Write Pliny's next letter (kind "letter") or a short postcard (kind "postcard") for one thread.
+async function compose(threadId: string, kind: "letter" | "postcard") {
+  const { data: th } = await db.from("pliny_threads").select("id,user_id,topic_slug,compose_attempts,reply_due_at,postcard_due_at").eq("id", threadId).single();
   if (!th) return;
   const [{ data: topic }, { data: member }, { data: letters }] = await Promise.all([
-    db.from("pliny_topics").select("title,subject,notes").eq("slug", th.topic_slug).single(),
+    db.from("pliny_topics").select("number,title,notes").eq("slug", th.topic_slug).single(),
     db.from("pliny_members").select("name").eq("user_id", th.user_id).single(),
-    db.from("pliny_letters").select("id,author,body,photos,created_at,deliver_at").eq("thread_id", threadId).order("created_at"),
+    db.from("pliny_letters").select("id,author,kind,stuck,body,photos,created_at,deliver_at").eq("thread_id", threadId).order("created_at"),
   ]);
   if (!topic || !member || !letters?.length) return;
   const messages: { role: string; content: unknown }[] = [{ role: "user", content: "(The correspondence begins. Write your opening letter.)" }];
+  let postcardNote = "";
   for (const l of letters as Letter[]) {
-    if (l.author === "pliny") messages.push({ role: "assistant", content: l.body });
-    else messages.push({ role: "user", content: [...(await photoBlocks(l.photos)), { type: "text", text: `A letter from ${member.name}, written ${new Date(l.created_at).toDateString()}:\n\n${l.body}` }] });
+    if (l.author === "pliny" && l.kind === "postcard") { postcardNote = l.body; continue; }
+    if (l.author === "pliny") { messages.push({ role: "assistant", content: l.body }); postcardNote = ""; continue; }
+    const extra = l.stuck ? `\n\n(${member.name} ticked "I'm stuck" when sending this.)` : "";
+    messages.push({ role: "user", content: [...(await photoBlocks(l.photos)), { type: "text", text: `A letter from ${member.name}, written ${new Date(l.created_at).toDateString()}:\n\n${l.body}${extra}` }] });
   }
-  if (messages[messages.length - 1].role !== "user") return;
+  const lastMsg = messages[messages.length - 1];
+  if (lastMsg.role !== "user") return;
+  if (kind === "letter" && postcardNote) (lastMsg.content as { type: string; text?: string }[]).push({ type: "text", text: `(You already sent ${member.name} a short postcard about this letter. It said:\n${postcardNote}\nNow write your full letter; don't repeat the postcard.)` });
+  const system = SYSTEM(member.name, topic) + (kind === "postcard" ? POSTCARD(member.name) : "");
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": env("ANTHROPIC_API_KEY"), "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 2000, system: SYSTEM(member.name, topic), messages }),
+    body: JSON.stringify({ model: MODEL, max_tokens: kind === "postcard" ? 500 : 2000, system, messages }),
   });
   const data = await r.json();
   const text = (data?.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("\n").trim();
   if (!r.ok || !text) {
-    console.error("compose failed", threadId, r.status, JSON.stringify(data).slice(0, 500));
-    await db.from("pliny_threads").update({ compose_attempts: (th.compose_attempts || 0) + 1 }).eq("id", threadId);
+    console.error("compose failed", kind, threadId, r.status, JSON.stringify(data).slice(0, 500));
+    if (kind === "letter") await db.from("pliny_threads").update({ compose_attempts: (th.compose_attempts || 0) + 1 }).eq("id", threadId);
     return;
   }
-  await db.from("pliny_letters").insert({ thread_id: threadId, user_id: th.user_id, author: "pliny", body: text, deliver_at: deliveryTime().toISOString() });
-}
-
-// Two to four days later, at about 8 a.m. Toronto time. PLINY_DELAY_MINUTES overrides for testing.
-function deliveryTime() {
-  const test = Number(env("PLINY_DELAY_MINUTES", ""));
-  if (test > 0) return new Date(Date.now() + test * 60_000);
-  const days = 2 + Math.floor(Math.random() * 3);
-  const d = new Date(Date.now() + days * 86_400_000);
-  const offset = torontoOffsetHours(d);
-  d.setUTCHours(8 + offset, Math.floor(Math.random() * 40), 0, 0);
-  return d;
-}
-function torontoOffsetHours(d: Date) {
-  const tz = new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", timeZoneName: "shortOffset" }).formatToParts(d).find(p => p.type === "timeZoneName")?.value || "GMT-5";
-  return -Number(tz.replace("GMT", "") || -5);
+  const now = new Date();
+  const dueIso = kind === "postcard" ? th.postcard_due_at : th.reply_due_at;
+  const due = dueIso && new Date(dueIso) > now ? new Date(dueIso) : new Date(now.getTime() + 60_000);
+  await db.from("pliny_letters").insert({ thread_id: threadId, user_id: th.user_id, author: "pliny", kind, body: text, deliver_at: due.toISOString() });
+  await db.from("pliny_threads").update(kind === "postcard" ? { postcard_written: true } : { reply_sealed_at: now.toISOString(), reply_due_at: due.toISOString(), postcard_written: true }).eq("id", threadId);
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -131,26 +136,32 @@ async function emailOf(uid: string) {
 Deno.serve(async req => {
   const { data: secret } = await db.rpc("pliny_cron_secret");
   if (!secret || req.headers.get("x-pliny-secret") !== secret) return new Response("Not allowed", { status: 401 });
-  const log: Record<string, number> = { composed: 0, notified: 0, nudged: 0 };
+  const log: Record<string, number> = { postcards: 0, composed: 0, notified: 0, nudged: 0 };
 
-  // 1. Compose replies for threads whose latest letter is the student's (written at least 2 minutes ago).
+  // 1. Postcards first (someone is stuck), then full letters, for letters whose recall window has closed.
+  const { data: cards } = await db.rpc("pliny_postcard_threads");
+  for (const w of (cards || []).slice(0, 8)) { await compose(w.thread_id, "postcard"); log.postcards = (log.postcards || 0) + 1; }
   const { data: waiting } = await db.rpc("pliny_waiting_threads");
-  for (const w of (waiting || []).slice(0, 8)) { await compose(w.thread_id); log.composed++; }
+  for (const w of (waiting || []).slice(0, 8)) { await compose(w.thread_id, "letter"); log.composed++; }
 
   // 2. Notify for letters whose delivery time has passed.
-  const { data: due } = await db.from("pliny_letters").select("id,thread_id,user_id").eq("author", "pliny").is("notified_at", null).lte("deliver_at", new Date().toISOString()).limit(50);
+  const { data: due } = await db.from("pliny_letters").select("id,thread_id,user_id,kind").eq("author", "pliny").is("notified_at", null).lte("deliver_at", new Date().toISOString()).limit(50);
   for (const l of due || []) {
     const [{ data: m }, { data: th }] = await Promise.all([
       db.from("pliny_members").select("name,email_notices").eq("user_id", l.user_id).single(),
-      db.from("pliny_threads").select("topic_slug,pliny_topics(title)").eq("id", l.thread_id).single(),
+      db.from("pliny_threads").select("topic_slug,pliny_topics(number,title)").eq("id", l.thread_id).single(),
     ]);
     const email = m?.email_notices ? await emailOf(l.user_id) : null;
     if (email) {
-      const title = (th as { pliny_topics?: { title?: string } })?.pliny_topics?.title || "your correspondence";
+      const tp = (th as { pliny_topics?: { number?: number; title?: string } })?.pliny_topics;
+      const title = tp?.title ? `N° ${tp.number}, “${tp.title}”` : "your correspondence";
       const link = `${SITE}/desk.html#${l.thread_id}`;
-      await sendEmail(email, "A letter has arrived from Pliny",
-        emailHtml("A letter has arrived.", `Dear ${m!.name}, Pliny has replied in “${title}”. Read it when you have a quiet moment.`, "Open your letter", link),
-        `Dear ${m!.name},\n\nPliny has replied in "${title}". Read it when you have a quiet moment:\n${link}\n\nPliny, a Fedoruk product`);
+      const card = l.kind === "postcard";
+      await sendEmail(email, card ? "A postcard from Pliny" : "A letter has arrived from Pliny",
+        card
+          ? emailHtml("A postcard has arrived.", `Dear ${m!.name}, Pliny sent a short postcard about ${title}, to help you along. The full letter is still on its way.`, "Read the postcard", link)
+          : emailHtml("A letter has arrived.", `Dear ${m!.name}, Pliny has replied in ${title}. Read it when you have a quiet moment.`, "Open your letter", link),
+        `Dear ${m!.name},\n\n${card ? `Pliny sent a short postcard about ${title}. The full letter is still on its way.` : `Pliny has replied in ${title}. Read it when you have a quiet moment.`}\n${link}\n\nPliny, a Fedoruk product`);
     }
     await db.from("pliny_letters").update({ notified_at: new Date().toISOString() }).eq("id", l.id);
     log.notified++;

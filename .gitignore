@@ -1,0 +1,5 @@
+problems/src/
+problems/problems.json
+problems/build.py
+supabase/seed_problems_*.sql
+__pycache__/

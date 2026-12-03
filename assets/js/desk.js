@@ -23,6 +23,19 @@ const fmt = d => new Date(d).toLocaleDateString(undefined, { weekday: "long", mo
 const fmtShort = d => new Date(d).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} } };
 const friendly = e => (e && (e.message || e.error_description)) || "Something went wrong. Please try again.";
+const fmtTime = d => new Date(d).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const POSTS = [
+  { v: "leisurely", t: "Leisurely", d: "About five days. Time for an idea to ripen." },
+  { v: "regular", t: "Regular", d: "About three days, arriving in the morning." },
+  { v: "brisk", t: "Brisk", d: "The next day. Never sooner than about a day." },
+];
+function postPicker(name, current) {
+  return h("fieldset", { class: "post-pick" }, h("legend", {}, "Pick your post"),
+    POSTS.map(o => h("label", {}, h("input", { type: "radio", name, value: o.v, checked: o.v === (current || "regular") }),
+      h("span", { class: "pt" }, o.t), h("span", { class: "pd" }, o.d))));
+}
+const STAMP = n => h("span", { class: "stamps", title: `${n} express stamp${n === 1 ? "" : "s"} left in this correspondence` },
+  [0, 1, 2].map(i => h("i", { class: i < n ? "on" : "" })), h("span", { class: "vh" }, `${n} express stamps left`));
 const ENVELOPE = `<svg viewBox="0 0 120 84" aria-hidden="true"><rect x="2" y="2" width="116" height="80" rx="4" fill="none" stroke="#E8DCCB" stroke-width="3"/><path d="M6 6 L60 46 L114 6" fill="none" stroke="#E8DCCB" stroke-width="3" stroke-linejoin="round"/><path d="M6 78 L46 40 M114 78 L74 40" fill="none" stroke="#E8DCCB" stroke-width="2" opacity=".6"/><circle cx="60" cy="46" r="13" fill="#E8DCCB"/><circle cx="60" cy="46" r="7" fill="none" stroke="#2E1630" stroke-width="2"/></svg>`;
 
 // ---------- boot ----------
@@ -86,7 +99,8 @@ function renderSetup() {
   const go = h("button", { class: "btn" }, "Set up my desk");
   const form = h("form", { class: "paper card", onsubmit: async ev => {
     ev.preventDefault(); err.hidden = true; go.disabled = true;
-    const row = { user_id: S.session.user.id, name: name.value.trim(), adult_confirmed: adult.checked, email_notices: notices.checked };
+    const speed = form.querySelector('input[name="setup-post"]:checked')?.value || "regular";
+    const row = { user_id: S.session.user.id, name: name.value.trim(), adult_confirmed: adult.checked, email_notices: notices.checked, post_speed: speed };
     const { error } = await sb.from("pliny_members").upsert(row);
     go.disabled = false;
     if (error) { err.textContent = friendly(error); err.hidden = false; return; }
@@ -95,6 +109,7 @@ function renderSetup() {
     h("p", { class: "eyebrow", style: "color:var(--muted-ink)" }, "Welcome"),
     h("h2", {}, "Before the first letter."),
     h("div", { class: "field" }, h("label", { for: "name" }, "What should Pliny call you?"), name),
+    postPicker("setup-post", S.member?.post_speed),
     h("label", { class: "check" }, adult, h("span", {}, "I am 18 or older.")),
     h("label", { class: "check" }, notices, h("span", {}, "Email me when a letter arrives.")),
     err, go
@@ -106,30 +121,44 @@ function renderSetup() {
 // ---------- the desk ----------
 async function loadDesk(openPicker = false) {
   const [{ data: topics }, { data: threads }] = await Promise.all([
-    sb.from("pliny_topics").select("slug,title,subject,blurb,sort").order("sort"),
-    sb.from("pliny_threads").select("id,topic_slug,status,created_at").order("created_at", { ascending: false }),
+    sb.from("pliny_topics").select("slug,number,title,blurb").order("number"),
+    sb.from("pliny_threads").select("id,topic_slug,status,created_at,stamps_left,reply_due_at,reply_sealed_at,reply_express,postcard_due_at").order("created_at", { ascending: false }),
   ]);
   S.topics = topics || []; S.threads = threads || [];
   if (S.threads.length) {
-    const { data: ls } = await sb.from("pliny_letters").select("id,thread_id,author,created_at,deliver_at").in("thread_id", S.threads.map(t => t.id)).order("created_at");
-    S.lastBy = {}; for (const l of ls || []) S.lastBy[l.thread_id] = l;
+    const { data: ls } = await sb.from("pliny_letters").select("id,thread_id,author,kind,created_at,deliver_at,recall_until").in("thread_id", S.threads.map(t => t.id)).order("created_at");
+    S.lastBy = {}; S.lastPliny = {};
+    for (const l of ls || []) { if (l.kind !== "postcard") S.lastBy[l.thread_id] = l; if (l.author === "pliny") S.lastPliny[l.thread_id] = l; }
   }
   const want = location.hash.slice(1);
   const pick = S.threads.find(t => t.id === want) || S.threads.find(t => t.status === "open");
   showThread(pick?.id || null);
   if (openPicker || !S.threads.length) openNewThread();
 }
-const topicOf = slug => S.topics.find(t => t.slug === slug) || { title: slug, subject: "" };
+const topicOf = slug => S.topics.find(t => t.slug === slug) || { title: slug, number: "?" };
+
+// Where a letter is on its journey. Stage 0: in your outbox (can be recalled); 1: at Pliny's desk;
+// 2: sealed; 3: on the road to you (the last day).
+function transit(th, last) {
+  if (!last || last.author !== "student") return null;
+  const now = Date.now(), due = th.reply_due_at ? new Date(th.reply_due_at) : null;
+  let stage = 1;
+  if (last.recall_until && new Date(last.recall_until) > now && !th.reply_sealed_at) stage = 0;
+  else if (th.reply_sealed_at) stage = due && due - now > 86_400_000 ? 2 : 3;
+  const labels = ["In your outbox", "At Pliny's desk", "Sealed", "On the road to you"];
+  return { stage, label: labels[stage], due };
+}
 function seenKey(id) { return "pliny-seen-" + id; }
 
 function drawer() {
   const open = S.threads.filter(t => t.status === "open"), closed = S.threads.filter(t => t.status !== "open");
   const item = t => {
-    const tp = topicOf(t.topic_slug), last = S.lastBy?.[t.id];
-    const unread = last && last.author === "pliny" && store.get(seenKey(t.id)) !== last.id;
-    const state = !last ? "" : last.author === "student" ? "Your letter is with the post" : unread ? "A new letter" : "Your turn to write";
+    const tp = topicOf(t.topic_slug), last = S.lastBy?.[t.id], lp = S.lastPliny?.[t.id];
+    const unread = lp && store.get(seenKey(t.id)) !== lp.id;
+    const tr = transit(t, last);
+    const state = !last ? "" : tr ? tr.label + (tr.due ? ` · due ${fmtShort(tr.due)}` : "") : unread ? "A new letter" : "Your turn to write";
     return h("li", {}, h("a", { href: "#" + t.id, "aria-current": S.current === t.id ? "page" : null },
-      h("span", { class: "t" }, tp.title, unread ? h("span", { class: "dot", title: "New letter" }) : null),
+      h("span", { class: "t" }, h("span", { class: "no" }, `N° ${tp.number}`), tp.title, unread ? h("span", { class: "dot", title: "Something new" }) : null),
       h("span", { class: "s" }, state)));
   };
   return h("aside", { class: "drawer" },
@@ -151,11 +180,14 @@ async function showThread(id) {
   }
   const th = S.threads.find(t => t.id === id);
   if (!th) return showThread(null);
-  const { data: letters, error } = await sb.from("pliny_letters").select("id,author,body,photos,created_at,deliver_at").eq("thread_id", id).order("created_at");
+  const { data: letters, error } = await sb.from("pliny_letters").select("id,author,kind,stuck,body,photos,created_at,deliver_at,recall_until").eq("thread_id", id).order("created_at");
   if (error) { app.replaceChildren(h("p", { class: "empty" }, friendly(error))); return; }
   const tp = topicOf(th.topic_slug);
-  const last = letters[letters.length - 1];
-  if (last) { S.lastBy[id] = last; if (last.author === "pliny") store.set(seenKey(id), last.id); }
+  const last = [...letters].reverse().find(l => l.kind !== "postcard");
+  const lastPliny = [...letters].reverse().find(l => l.author === "pliny");
+  S.lastBy = S.lastBy || {}; S.lastPliny = S.lastPliny || {};
+  if (last) S.lastBy[id] = last;
+  if (lastPliny) { S.lastPliny[id] = lastPliny; store.set(seenKey(id), lastPliny.id); }
 
   // signed links for enclosed photos
   const paths = letters.flatMap(l => l.photos || []);
@@ -164,8 +196,12 @@ async function showThread(id) {
 
   const letterEls = letters.map(l => {
     const mine = l.author === "student";
+    if (l.kind === "postcard") return h("article", { class: "postcard", id: "l-" + l.id },
+      h("div", { class: "pc-text" }, h("div", { class: "letter-head" }, h("span", { class: "who" }, "A postcard from Pliny"), h("time", { datetime: l.deliver_at }, fmt(l.deliver_at))), h("div", { class: "body" }, l.body)),
+      h("div", { class: "pc-side", "aria-hidden": "true" }, h("div", { class: "pc-stamp" }, h("img", { src: "/assets/img/mark-offwhite.svg", alt: "" })), h("div", { class: "pc-lines" }, h("i"), h("i"), h("i"))));
     return h("article", { class: "paper letter" + (mine ? " mine" : ""), id: "l-" + l.id },
       h("div", { class: "letter-head" }, h("span", { class: "who" }, mine ? "Your letter" : "From Pliny"), h("time", { datetime: mine ? l.created_at : l.deliver_at }, fmt(mine ? l.created_at : l.deliver_at))),
+      mine && l.stuck ? h("p", { class: "stuck-tag" }, "You said you were stuck") : null,
       h("div", { class: "body" }, l.body),
       (l.photos || []).length ? h("div", { class: "photos" }, l.photos.map(p => urls[p] ? h("a", { href: urls[p], target: "_blank", rel: "noopener" }, h("img", { src: urls[p], alt: "Photo enclosed with your letter" })) : null)) : null,
       mine ? null : h("div", { class: "seal", "aria-hidden": "true" }, h("img", { src: "/assets/img/mark-offwhite.svg", alt: "" })));
@@ -173,21 +209,66 @@ async function showThread(id) {
 
   let tail;
   if (th.status !== "open") tail = h("p", { class: "empty", style: "padding:1rem 0" }, "This correspondence is closed. Its letters stay here, and you can print them as a bound collection.");
-  else if (last?.author === "student") tail = h("div", { class: "waiting" },
-    h("div", { class: "env", html: ENVELOPE }),
-    h("div", {}, h("h3", {}, "Sealed and sent."), h("p", {}, `You wrote on ${fmtShort(last.created_at)}. Pliny usually replies in two to four days, in the morning. You'll get an email when the letter arrives.`)));
+  else if (last?.author === "student") tail = tracker(th, last);
   else tail = composer(th);
 
   app.replaceChildren(h("div", { class: "desk" }, drawer(), h("section", {},
     h("header", { class: "thread-head" },
-      h("p", { class: "eyebrow" }, tp.subject),
+      h("p", { class: "eyebrow" }, `Problem N° ${tp.number}`),
       h("h1", { class: "thread-title" }, tp.title),
       h("div", { class: "thread-meta" },
         h("span", {}, `Begun ${fmtShort(th.created_at)}`),
+        th.status === "open" ? STAMP(th.stamps_left ?? 0) : null,
         h("a", { href: `/collection.html?t=${th.id}`, target: "_blank" }, "Bound collection"),
         th.status === "open" ? h("button", { class: "linkish", onclick: () => closeThread(th) }, "Close this correspondence") : null)),
     h("div", { class: "stack" }, letterEls, tail))));
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
+}
+
+// ---------- a letter in transit ----------
+function tracker(th, last) {
+  const tr = transit(th, last), err = h("p", { class: "err", hidden: true });
+  const steps = ["Posted", "At Pliny's desk", "Sealed", "On the road", "Arrives"];
+  const when = tr.due ? `${fmt(tr.due)}, about ${fmtTime(tr.due)}` : "soon";
+  const say = [
+    `Your letter is in your outbox until ${fmtTime(last.recall_until)}. Until then you can take it back and revise it.`,
+    "Pliny has your letter and is reading it slowly, the way it deserves.",
+    "Pliny's reply is written and sealed, waiting for the post.",
+    "Pliny's reply is on the road to you. Not long now.",
+  ][tr.stage];
+  const act = async (fn, btn) => {
+    err.hidden = true; btn.disabled = true;
+    try { await fn(); } catch (e) { err.textContent = friendly(e); err.hidden = false; btn.disabled = false; }
+  };
+  const recallBtn = tr.stage === 0 ? h("button", { class: "btn ghost", onclick: ev => act(async () => {
+    const { data, error } = await sb.rpc("pliny_recall", { p_thread: th.id });
+    if (error) throw error;
+    store.set("pliny-draft-" + th.id, data.body === "(A photo of my work is enclosed.)" ? "" : data.body);
+    S.kept = S.kept || {}; S.kept[th.id] = { photos: data.photos || [], stuck: data.stuck, express: data.express };
+    await loadDesk();
+  }, ev.currentTarget) }, "Take it back and revise") : null;
+  const canExpress = !th.reply_express && (th.stamps_left ?? 0) > 0 && S.member.post_speed !== "brisk" && tr.due && tr.due - Date.now() > 30 * 3_600_000;
+  const expressBtn = canExpress ? h("button", { class: "btn ghost", onclick: ev => act(async () => {
+    if (!confirm(`Use one of this correspondence's express stamps? Pliny's reply will come in about a day instead. You'll have ${th.stamps_left - 1} left.`)) { ev.target.disabled = false; return; }
+    const { error } = await sb.rpc("pliny_express", { p_thread: th.id });
+    if (error) throw error;
+    await loadDesk();
+  }, ev.currentTarget) }, `Affix an express stamp (${th.stamps_left} left)`) : null;
+  if (tr.stage === 0) { const ms = new Date(last.recall_until) - Date.now() + 1500; setTimeout(() => { if (S.current === th.id) loadDesk(); }, Math.min(ms, 2 ** 31 - 1)); }
+  return h("div", { class: "tracker paper" },
+    h("div", { class: "tr-top" },
+      h("div", { class: "env", html: ENVELOPE }),
+      h("div", {},
+        h("p", { class: "eyebrow ink" }, "Your letter's journey"),
+        h("h3", {}, tr.label + "."),
+        h("p", {}, say))),
+    h("ol", { class: "route-track", "aria-label": "Where your letter is" },
+      steps.map((s, i) => h("li", { class: i < tr.stage + 1 ? "done" : i === tr.stage + 1 ? "next" : "", "aria-current": i === tr.stage + 1 ? "step" : null }, h("i"), h("span", {}, s)))),
+    h("p", { class: "arrive" }, h("span", {}, "Expected to arrive"), h("strong", {}, when),
+      th.reply_express ? h("span", { class: "express-tag" }, "Express") : null),
+    th.postcard_due_at ? h("p", { class: "pc-note" }, `You said you were stuck, so a postcard with a nudge will come first, on ${fmt(th.postcard_due_at)}.`) : null,
+    recallBtn || expressBtn ? h("div", { class: "row" }, recallBtn, expressBtn) : null,
+    err);
 }
 
 // ---------- writing back ----------
@@ -197,44 +278,63 @@ function composer(th) {
   ta.value = store.get(key) || "";
   ta.addEventListener("input", () => store.set(key, ta.value || null));
   const files = [];
+  const kept = S.kept?.[th.id] || { photos: [] }; // photos from a recalled letter, already uploaded
+  const keptUrls = {};
+  if (kept.photos.length) sb.storage.from("pliny-photos").createSignedUrls(kept.photos, 3600).then(({ data }) => { for (const d of data || []) keptUrls[d.path] = d.signedUrl; drawPreviews(); });
   const previews = h("div", { class: "previews" });
   const err = h("p", { class: "err", hidden: true });
   const fileIn = h("input", { type: "file", accept: "image/*", multiple: true });
   fileIn.addEventListener("change", async () => {
     err.hidden = true;
     for (const f of fileIn.files) {
-      if (files.length >= 3) { err.textContent = "You can enclose up to three photos."; err.hidden = false; break; }
+      if (files.length + kept.photos.length >= 3) { err.textContent = "You can enclose up to three photos."; err.hidden = false; break; }
       try { const blob = await toJpeg(f); files.push(blob); } catch { err.textContent = `“${f.name}” couldn't be read. Try a JPEG or PNG photo.`; err.hidden = false; }
     }
     fileIn.value = ""; drawPreviews();
   });
   function drawPreviews() {
-    previews.replaceChildren(...files.map((b, i) => h("figure", {}, h("img", { src: URL.createObjectURL(b), alt: `Enclosed photo ${i + 1}` }),
-      h("button", { type: "button", "aria-label": `Remove photo ${i + 1}`, onclick: () => { files.splice(i, 1); drawPreviews(); } }, "×"))));
+    previews.replaceChildren(
+      ...kept.photos.map((p, i) => h("figure", {}, keptUrls[p] ? h("img", { src: keptUrls[p], alt: `Enclosed photo` }) : h("span", { class: "ph" }),
+        h("button", { type: "button", "aria-label": "Remove photo", onclick: () => { kept.photos.splice(i, 1); drawPreviews(); } }, "×"))),
+      ...files.map((b, i) => h("figure", {}, h("img", { src: URL.createObjectURL(b), alt: `Enclosed photo ${i + 1}` }),
+        h("button", { type: "button", "aria-label": `Remove photo ${i + 1}`, onclick: () => { files.splice(i, 1); drawPreviews(); } }, "×"))));
   }
   const send = h("button", { class: "btn", type: "submit" }, "Seal and send");
+  const brisk = S.member.post_speed === "brisk";
+  const stuck = h("input", { type: "checkbox", checked: !!kept.stuck });
+  let stuckTouched = !!kept.stuck;
+  stuck.addEventListener("change", () => { stuckTouched = true; });
+  ta.addEventListener("input", () => { if (!stuckTouched) stuck.checked = /\b(i'?m|i am|feel|still|really|quite|bit) (so |completely |totally )?stuck\b/i.test(ta.value); });
+  const express = h("input", { type: "checkbox", checked: !!kept.express && (th.stamps_left ?? 0) > 0 });
+  const postName = POSTS.find(o => o.v === (S.member.post_speed || "regular")).t.toLowerCase();
+  if (kept.photos.length) drawPreviews();
   const form = h("form", { class: "paper compose", onsubmit: async ev => {
     ev.preventDefault(); err.hidden = true;
-    if (!ta.value.trim() && !files.length) { err.textContent = "Your letter is empty."; err.hidden = false; return; }
-    if (!confirm("Seal and send this letter? Once it's sent you can't change it, and Pliny will reply in a few days.")) return;
+    if (!ta.value.trim() && !files.length && !kept.photos.length) { err.textContent = "Your letter is empty."; err.hidden = false; return; }
+    if (!confirm("Seal and send this letter? For three hours afterwards you can take it back and revise it. After that it's on Pliny's desk.")) return;
     send.disabled = true; send.textContent = "Sealing…";
     try {
-      const uid = S.session.user.id, paths = [];
+      const uid = S.session.user.id, paths = [...kept.photos];
       for (const b of files) {
         const path = `${uid}/${th.id}/${crypto.randomUUID()}.jpg`;
         const { error } = await sb.storage.from("pliny-photos").upload(path, b, { contentType: "image/jpeg" });
         if (error) throw error; paths.push(path);
       }
-      const { error } = await sb.rpc("pliny_send", { p_thread: th.id, p_body: ta.value, p_photos: paths });
+      const { error } = await sb.rpc("pliny_send", { p_thread: th.id, p_body: ta.value, p_photos: paths, p_stuck: stuck.checked, p_express: express.checked });
       if (error) throw error;
-      store.set(key, null);
-      showThread(th.id);
+      store.set(key, null); if (S.kept) delete S.kept[th.id];
+      await loadDesk();
     } catch (e) { err.textContent = friendly(e); err.hidden = false; send.disabled = false; send.textContent = "Seal and send"; }
   } },
     h("label", { class: "big", for: "reply" }, "Write back"),
     ta,
     h("p", { class: "hint" }, "Half-formed thoughts are welcome. Your draft is kept on this device until you send it."),
     previews,
+    h("div", { class: "options" },
+      h("label", { class: "check" }, stuck, h("span", {}, h("b", {}, "I'm stuck. "),
+        brisk ? "Pliny will know, and your brisk post brings the full letter tomorrow anyway." : "Pliny will send a postcard with one small nudge the next morning. The full letter still comes on its usual schedule.")),
+      !brisk && (th.stamps_left ?? 0) > 0 ? h("label", { class: "check" }, express, h("span", {}, h("b", {}, "Use an express stamp. "),
+        `The reply comes in about a day instead of by ${postName} post. ${th.stamps_left} of 3 left in this correspondence.`)) : null),
     h("div", { class: "row" }, h("label", { class: "attach" }, fileIn, "Enclose photos of your working"), send),
     err);
   return form;
@@ -249,17 +349,44 @@ async function toJpeg(file) {
 }
 
 // ---------- new correspondence ----------
+// The problems are numbered 1 to 150 so people can refer to them ("I'm on N° 42"). Offer the next few
+// you haven't begun, a way to jump to any number, a surprise, and the whole list.
 function openNewThread() {
   const dlg = document.getElementById("new-thread"), pick = document.getElementById("topic-pick"), err = document.getElementById("new-err");
   err.hidden = true;
+  const begun = new Set(S.threads.map(t => t.topic_slug));
   const openSlugs = new Set(S.threads.filter(t => t.status === "open").map(t => t.topic_slug));
-  const avail = S.topics.filter(t => !openSlugs.has(t.slug));
-  pick.replaceChildren(...(avail.length ? avail.map(t => h("button", { type: "button", onclick: async ev => {
-    ev.currentTarget.disabled = true;
-    const { data, error } = await sb.rpc("pliny_start", { p_topic: t.slug });
-    if (error) { err.textContent = friendly(error); err.hidden = false; ev.currentTarget.disabled = false; return; }
+  const fresh = S.topics.filter(t => !begun.has(t.slug));
+  const full = S.threads.filter(t => t.status === "open").length >= 3;
+  const begin = async (t, btn) => {
+    err.hidden = true; if (btn) btn.disabled = true;
+    const { data, error } = await sb.rpc("pliny_start", { p_number: t.number });
+    if (error) { err.textContent = friendly(error); err.hidden = false; if (btn) btn.disabled = false; return; }
     dlg.close(); location.hash = data; await loadDesk();
-  } }, h("span", { class: "s" }, t.subject), h("span", { class: "t" }, t.title), h("span", { class: "b" }, t.blurb))) : [h("p", {}, "You have every correspondence open already.")]));
+  };
+  const card = t => h("button", { type: "button", class: "pick-card", disabled: openSlugs.has(t.slug) || full, onclick: ev => begin(t, ev.currentTarget) },
+    h("span", { class: "s" }, `N° ${t.number}`), h("span", { class: "t" }, t.title), h("span", { class: "b" }, t.blurb));
+
+  const num = h("input", { type: "number", min: "1", max: String(S.topics.length || 150), inputmode: "numeric", "aria-label": "Problem number", placeholder: "42" });
+  const preview = h("div", { class: "num-preview" });
+  const showNum = () => {
+    const t = S.topics.find(x => x.number === Number(num.value));
+    preview.replaceChildren(t ? card(t) : num.value ? h("p", { class: "fine" }, `There's no N° ${num.value}. The problems run from 1 to ${S.topics.length}.`) : "");
+  };
+  num.addEventListener("input", showNum);
+
+  const surprise = h("button", { type: "button", class: "btn ghost", disabled: full || !fresh.length, onclick: ev => begin(fresh[Math.floor(Math.random() * fresh.length)], ev.currentTarget) }, "Let Pliny choose");
+
+  pick.replaceChildren(
+    full ? h("p", { class: "err" }, "You have three correspondences open, which is the most at once. Close one to begin another.") : null,
+    fresh.length ? h("div", {}, h("p", { class: "eyebrow ink" }, "Next in order"), h("div", { class: "topic-pick-grid" }, fresh.slice(0, 3).map(card))) : null,
+    h("div", { class: "num-go" },
+      h("label", {}, h("span", { class: "eyebrow ink" }, "Or go to a number"), h("span", { class: "nf" }, h("span", { class: "no" }, "N°"), num)),
+      h("div", { class: "or" }, surprise)),
+    preview,
+    h("details", { class: "browse" }, h("summary", {}, `Browse all ${S.topics.length}`),
+      h("ol", { class: "browse-list" }, S.topics.map(t => h("li", {}, h("button", { type: "button", disabled: openSlugs.has(t.slug) || full, title: t.blurb, onclick: ev => begin(t, ev.currentTarget) },
+        h("span", { class: "no" }, `N° ${t.number}`), h("span", {}, t.title), begun.has(t.slug) ? h("span", { class: "seen" }, openSlugs.has(t.slug) ? "open" : "begun before") : null))))));
   if (!dlg.open) dlg.showModal();
 }
 async function closeThread(th) {
@@ -275,6 +402,7 @@ function openSettings() {
   const dlg = document.getElementById("settings");
   document.getElementById("set-name").value = S.member.name;
   document.getElementById("set-notices").checked = !!S.member.email_notices;
+  document.getElementById("set-post").replaceChildren(postPicker("set-post-speed", S.member.post_speed));
   document.getElementById("set-err").hidden = true;
   dlg.showModal();
 }
@@ -282,8 +410,9 @@ document.getElementById("settings-form").addEventListener("submit", async ev => 
   if (ev.submitter?.value !== "save") return;
   ev.preventDefault();
   const name = document.getElementById("set-name").value.trim(), notices = document.getElementById("set-notices").checked, err = document.getElementById("set-err");
-  const { error } = await sb.from("pliny_members").update({ name, email_notices: notices }).eq("user_id", S.session.user.id);
+  const post_speed = document.querySelector('input[name="set-post-speed"]:checked')?.value || "regular";
+  const { error } = await sb.from("pliny_members").update({ name, email_notices: notices, post_speed }).eq("user_id", S.session.user.id);
   if (error) { err.textContent = friendly(error); err.hidden = false; return; }
-  S.member.name = name; S.member.email_notices = notices; document.getElementById("who").textContent = name;
+  S.member.name = name; S.member.email_notices = notices; S.member.post_speed = post_speed; document.getElementById("who").textContent = name;
   document.getElementById("settings").close();
 });
