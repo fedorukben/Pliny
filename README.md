@@ -40,6 +40,19 @@ Pliny's voice and rules are in the system prompt in `pliny-postman/index.ts`. Th
 - **Reports:** every letter from Pliny has "Something wrong with this letter?". Reports are emailed to the admin and listed on `/admin.html`.
 - **Postmaster's desk (`/admin.html`):** for accounts in `pliny_admins`. Shows activity and spending, reports and failed letters; can read only reported or failed correspondences (with the private notes), have Pliny rewrite its latest letter, withdraw an older one, retry a failed one, pause the postman and change every limit.
 
+## Plans (from Cicero)
+
+Pliny reads each person's Cicero plan (`auth.users.raw_app_meta_data.plan`, written by Cicero's Stripe billing). Teaching is the same on every plan.
+
+| | Starter | Pro | Ultra |
+|---|---|---|---|
+| Correspondences open at once | 1 | 3 | 4 |
+| Express stamps per correspondence | 2 | 3 | 4 |
+| Brisk post | | yes | yes |
+| Stamp odds | standard | standard | better (scarce, rare, very rare) |
+
+Postcards, three photos per letter, recall and the album are for everyone. Limits live in `pliny_plan_limits()`; upgrades link to Cicero's pricing page.
+
 ## Sharing a problem
 
 "Share this problem" on the desk makes a link (`/problem.html?i=CODE`) that shows the problem and the sender's first name. "Begin" sends the friend to the desk with that number ready to start. `pliny_invites` counts how often each link is opened and begun.

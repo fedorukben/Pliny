@@ -324,6 +324,11 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
 .post-pick .pt { font-size: 1.2rem; }
 .post-pick .pd { grid-column: 2; color: var(--muted-ink); font-size: 1rem; font-style: italic; }
 
+.post-pick label.locked { opacity: .55; cursor: default; }
+.post-pick .plan-tag { margin-left: .7rem; font-family: var(--display); font-size: .62rem; letter-spacing: .18em; text-transform: uppercase; color: var(--aub); border: 1px solid var(--rule-ink); padding: .15rem .4rem; text-decoration: none; vertical-align: middle; opacity: 1; }
+.plan-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1rem; font-size: .98rem; color: var(--muted-ink); border-bottom: 1px solid var(--rule-ink); padding-bottom: .9rem; margin: 0 0 1.2rem; }
+.plan-line b { color: var(--aub); font-weight: 500; }
+
 /* ---------- stamps ---------- */
 .stamps { display: inline-flex; gap: .45rem; align-items: center; }
 .picon { position: relative; display: inline-block; flex: none; vertical-align: middle; }

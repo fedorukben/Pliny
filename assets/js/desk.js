@@ -1,6 +1,6 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=6305845";
+import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=6306016";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
@@ -30,17 +30,25 @@ const POSTS = [
   { v: "regular", t: "Regular", d: "About three days, arriving in the morning." },
   { v: "brisk", t: "Brisk", d: "The next day. Never sooner than about a day." },
 ];
+const PRICING = "https://cicero.fedoruk.ca/pricing.html";
+const PLAN_NAME = { starter: "Starter", pro: "Pro", ultra: "Ultra" };
 function postPicker(name, current) {
+  const briskOk = !!S.plan?.brisk;
+  if (!briskOk && current === "brisk") current = "regular";
   return h("fieldset", { class: "post-pick" }, h("legend", {}, "Pick your post"),
-    POSTS.map(o => h("label", {}, h("input", { type: "radio", name, value: o.v, checked: o.v === (current || "regular") }),
-      h("span", { class: "pt" }, o.t), h("span", { class: "pd" }, o.d))));
+    POSTS.map(o => {
+      const locked = o.v === "brisk" && !briskOk;
+      return h("label", { class: locked ? "locked" : null }, h("input", { type: "radio", name, value: o.v, checked: o.v === (current || "regular"), disabled: locked }),
+        h("span", { class: "pt" }, o.t, locked ? h("a", { class: "plan-tag", href: PRICING, target: "_blank", rel: "noopener" }, "Pro and Ultra") : null),
+        h("span", { class: "pd" }, o.d));
+    }));
 }
 // Each correspondence is dealt three stamps from the Pliny Post issue (always the same three).
 // Hover, focus or tap one and it opens into the full stamp: a small easter egg.
 function stampRow(th) {
-  const left = Math.max(0, Math.min(3, th.stamps_left ?? 0));
+  const left = Math.max(0, th.stamps_left ?? 0);
   const row = h("span", { class: "stamps", title: `${left} express stamp${left === 1 ? "" : "s"} left. One brings a reply in about a day.` });
-  const dealt = (th.stamp_nos?.length === 3 && th.stamp_nos.every(byNo)) ? th.stamp_nos.map(byNo) : stampsFor(th.id);
+  const dealt = (th.stamp_nos?.length && th.stamp_nos.every(byNo)) ? th.stamp_nos.map(byNo) : stampsFor(th.id);
   dealt.forEach((p, i) => {
     const slot = i + 1, used = i >= left, inverted = !!th.stamp_inverted?.[i];
     const have = () => S.album.some(a => a.thread_id === th.id && a.slot === slot);
@@ -136,6 +144,8 @@ async function boot() {
   const { data } = await sb.auth.getSession(); S.session = data.session;
   document.getElementById("acct").hidden = !S.session;
   if (!S.session) return renderSignIn();
+  const { data: plan } = await sb.rpc("pliny_my_plan");
+  S.plan = plan || { plan: "starter", open: 1, stamps: 2, brisk: false };
   const { data: m } = await sb.from("pliny_members").select("*").eq("user_id", S.session.user.id).maybeSingle();
   S.member = m;
   if (!m || !m.adult_confirmed) return renderSetup();
@@ -337,7 +347,7 @@ function tracker(th, last) {
     S.kept = S.kept || {}; S.kept[th.id] = { photos: data.photos || [], stuck: data.stuck, express: data.express };
     await loadDesk();
   }, ev.currentTarget) }, "Take it back and revise") : null;
-  const canExpress = !th.reply_express && (th.stamps_left ?? 0) > 0 && S.member.post_speed !== "brisk" && tr.due && tr.due - Date.now() > 30 * 3_600_000;
+  const canExpress = !th.reply_express && (th.stamps_left ?? 0) > 0 && !(S.member.post_speed === "brisk" && S.plan?.brisk) && tr.due && tr.due - Date.now() > 30 * 3_600_000;
   const expressBtn = canExpress ? h("button", { class: "btn ghost", onclick: ev => act(async () => {
     if (!confirm(`Use one of this correspondence's express stamps? Pliny's reply will come in about a day instead. You'll have ${th.stamps_left - 1} left.`)) { ev.target.disabled = false; return; }
     const { error } = await sb.rpc("pliny_express", { p_thread: th.id });
@@ -390,7 +400,7 @@ function composer(th) {
         h("button", { type: "button", "aria-label": `Remove photo ${i + 1}`, onclick: () => { files.splice(i, 1); drawPreviews(); } }, "×"))));
   }
   const send = h("button", { class: "btn", type: "submit" }, "Seal and send");
-  const brisk = S.member.post_speed === "brisk";
+  const brisk = S.member.post_speed === "brisk" && !!S.plan?.brisk;
   const stuck = h("input", { type: "checkbox", checked: !!kept.stuck });
   let stuckTouched = !!kept.stuck;
   stuck.addEventListener("change", () => { stuckTouched = true; });
@@ -424,7 +434,7 @@ function composer(th) {
       h("label", { class: "check" }, stuck, h("span", {}, h("b", {}, "I'm stuck. "),
         brisk ? "Pliny will know, and your brisk post brings the full letter tomorrow anyway." : "Pliny will send a postcard with one small nudge the next morning. The full letter still comes on its usual schedule.")),
       !brisk && (th.stamps_left ?? 0) > 0 ? h("label", { class: "check" }, express, h("span", {}, tinyStamp(), h("b", {}, " Use an express stamp. "),
-        `The reply comes in about a day instead of by ${postName} post. ${th.stamps_left} of 3 left in this correspondence.`)) : null),
+        `The reply comes in about a day instead of by ${postName} post. ${th.stamps_left} of ${th.stamp_nos?.length || 3} left in this correspondence.`)) : null),
     h("div", { class: "row" }, h("label", { class: "attach" }, fileIn, "Enclose photos of your working"), send),
     err);
   return form;
@@ -447,7 +457,8 @@ function openNewThread(preset = null) {
   const begun = new Set(S.threads.map(t => t.topic_slug));
   const openSlugs = new Set(S.threads.filter(t => t.status === "open").map(t => t.topic_slug));
   const fresh = S.topics.filter(t => !begun.has(t.slug));
-  const full = S.threads.filter(t => t.status === "open").length >= 3;
+  const limit = S.plan?.open ?? 1;
+  const full = S.threads.filter(t => t.status === "open").length >= limit;
   const begin = async (t, btn) => {
     err.hidden = true; if (btn) btn.disabled = true;
     const { data, error } = await sb.rpc("pliny_start", { p_number: t.number });
@@ -470,7 +481,11 @@ function openNewThread(preset = null) {
   const surprise = h("button", { type: "button", class: "btn ghost", disabled: full || !fresh.length, onclick: ev => begin(fresh[Math.floor(Math.random() * fresh.length)], ev.currentTarget) }, "Let Pliny choose");
 
   pick.replaceChildren(...[
-    full ? h("p", { class: "err" }, "You have three correspondences open, which is the most at once. Close one to begin another.") : null,
+    full ? h("p", { class: "err" }, ...({
+      starter: ["Starter keeps one correspondence open at a time. Close it to begin another, or ", h("a", { href: PRICING, target: "_blank", rel: "noopener" }, "move to Pro or Ultra"), " for three or four."],
+      pro: ["Pro keeps up to three correspondences open. Close one to begin another, or ", h("a", { href: PRICING, target: "_blank", rel: "noopener" }, "move to Ultra"), " for four."],
+      ultra: ["You have four correspondences open, the most at once. Close one to begin another."],
+    }[S.plan?.plan || "starter"])) : null,
     fresh.length ? h("div", {}, h("p", { class: "eyebrow ink" }, "Next in order"), h("div", { class: "topic-pick-grid" }, fresh.slice(0, 3).map(card))) : null,
     h("div", { class: "num-go" },
       h("label", {}, h("span", { class: "eyebrow ink" }, "Or go to a number"), h("span", { class: "nf" }, h("span", { class: "no" }, "N°"), num)),
@@ -497,6 +512,9 @@ function openSettings() {
   document.getElementById("set-name").value = S.member.name;
   document.getElementById("set-notices").checked = !!S.member.email_notices;
   document.getElementById("set-post").replaceChildren(postPicker("set-post-speed", S.member.post_speed));
+  document.getElementById("set-plan").replaceChildren(
+    h("span", {}, "Your plan: ", h("b", {}, PLAN_NAME[S.plan?.plan] || "Starter"), ` · ${S.plan?.open ?? 1} open at once · ${S.plan?.stamps ?? 2} express stamps each`),
+    h("a", { href: PRICING, target: "_blank", rel: "noopener" }, S.plan?.plan === "ultra" ? "Manage on Cicero" : "Change plan on Cicero"));
   document.getElementById("set-err").hidden = true;
   dlg.showModal();
 }

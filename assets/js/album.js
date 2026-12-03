@@ -1,6 +1,6 @@
 // Pliny — the stamp album. Shows every stamp collected from the desk, and empty mounts for the rest.
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { POOL, RARITY, stampHTML } from "./stamps.js?v=6305845";
+import { POOL, RARITY, stampHTML } from "./stamps.js?v=6306016";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "pliny-auth" } });
