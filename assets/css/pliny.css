@@ -325,10 +325,45 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
 .post-pick .pd { grid-column: 2; color: var(--muted-ink); font-size: 1rem; font-style: italic; }
 
 /* ---------- stamps ---------- */
-.stamps { display: inline-flex; gap: .3rem; align-items: center; }
-.stamps i { width: 1.05rem; height: 1.3rem; display: inline-block; border: 1px dashed var(--rule-strong); background: transparent; }
-.stamps i.on { border: 2px dotted var(--aub); background: var(--off); box-shadow: 0 0 0 2px var(--off); }
+.stamps { display: inline-flex; gap: .45rem; align-items: center; }
+.picon { position: relative; display: inline-block; flex: none; vertical-align: middle; }
+.picon svg { position: absolute; inset: 0; display: block; overflow: hidden; }
+.picon img { position: absolute; object-fit: contain; }
+.picon.used { opacity: .5; }
+.tiny-stamp { display: inline-flex; vertical-align: -0.2em; margin-right: .35em; }
+.tiny-stamp .picon { filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* The easter egg: a stamp opens into the full engraved stamp. */
+.pst { position: relative; display: inline-block; cursor: pointer; line-height: 0; outline: none; }
+.pst > .picon { transition: transform .25s ease; }
+.pst:hover > .picon, .pst:focus-visible > .picon, .pst.open > .picon { transform: translateY(-3px) rotate(-6deg); }
+.pst:focus-visible > .picon { outline: 2px solid var(--off); outline-offset: 3px; }
+.pst-pop { position: absolute; left: 50%; top: 2.6rem; z-index: 30; pointer-events: none; opacity: 0;
+  transform: translateX(-50%) scale(.12) rotate(-8deg); transform-origin: 50% 0;
+  transition: transform .45s cubic-bezier(.2,1.3,.4,1), opacity .2s; }
+.pst:hover .pst-pop, .pst:focus-visible .pst-pop, .pst.open .pst-pop { opacity: 1; transform: translateX(-50%) scale(1) rotate(-3deg); }
+.pst.is-used .pst-pop .pstamp::after { content: ""; position: absolute; left: 18px; right: 18px; top: 34px; height: 96px; z-index: 3; pointer-events: none;
+  background: repeating-linear-gradient(176deg, transparent 0 15px, rgba(46,22,48,.5) 15px 17px); }
+@media (max-width: 640px) {
+  .pst-pop { position: fixed; left: 50%; top: 50%; transform-origin: 50% 50%; transform: translate(-50%, -50%) scale(.12) rotate(-8deg); }
+  .pst:hover .pst-pop, .pst:focus-visible .pst-pop, .pst.open .pst-pop { transform: translate(-50%, -50%) scale(1) rotate(-3deg); }
+}
+@media (prefers-reduced-motion: reduce) { .pst-pop, .pst > .picon { transition: opacity .2s; } }
+
+.pstamp { position: relative; width: 250px; height: 310px; color: var(--ink); filter: drop-shadow(0 14px 22px rgba(0,0,0,.45)); line-height: 1.2; text-align: left; }
+.pstamp-paper { position: absolute; inset: 0; display: block; }
+.pstamp-frame { position: absolute; inset: 14px; border: 2.5px solid var(--ink); padding: 5px; box-sizing: border-box; }
+.pstamp-in { height: 100%; box-sizing: border-box; border: 1px solid var(--ink); display: flex; flex-direction: column; }
+.pstamp-top { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px 6px; border-bottom: 1px solid var(--ink); }
+.pstamp-top span { font-family: var(--display); font-size: 10px; letter-spacing: .24em; }
+.pstamp-top b { font-family: var(--serif, "EB Garamond", serif); font-weight: 500; line-height: 1; }
+.pstamp-pic { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.pstamp-pic svg { display: block; color: var(--ink); }
+.pstamp-foot { padding: 8px 10px 9px; border-top: 1px solid var(--ink); text-align: center; }
+.pstamp-foot p { margin: 0; }
+.pstamp-foot .n { font-family: var(--display); letter-spacing: .08em; line-height: 1.1; font-weight: 600; }
+.pstamp-foot .d { margin-top: 3px; font-style: italic; font-size: 13px; }
 
 /* ---------- composer options ---------- */
 .compose .options { margin-top: 1.4rem; border-top: 1px solid var(--rule-ink); padding-top: 1.1rem; }

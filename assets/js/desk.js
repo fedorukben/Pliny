@@ -1,5 +1,6 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { stampsFor, stampHTML, iconHTML } from "./stamps.js";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
@@ -34,8 +35,24 @@ function postPicker(name, current) {
     POSTS.map(o => h("label", {}, h("input", { type: "radio", name, value: o.v, checked: o.v === (current || "regular") }),
       h("span", { class: "pt" }, o.t), h("span", { class: "pd" }, o.d))));
 }
-const STAMP = n => h("span", { class: "stamps", title: `${n} express stamp${n === 1 ? "" : "s"} left in this correspondence` },
-  [0, 1, 2].map(i => h("i", { class: i < n ? "on" : "" })), h("span", { class: "vh" }, `${n} express stamps left`));
+// Each correspondence is dealt three stamps from the Pliny Post issue (always the same three).
+// Hover, focus or tap one and it opens into the full stamp: a small easter egg.
+function stampRow(th) {
+  const left = Math.max(0, Math.min(3, th.stamps_left ?? 0));
+  const row = h("span", { class: "stamps", title: `${left} express stamp${left === 1 ? "" : "s"} left. One brings a reply in about a day.` });
+  stampsFor(th.id).forEach((p, i) => {
+    const used = i >= left;
+    const el = h("span", { class: "pst" + (used ? " is-used" : ""), tabindex: "0", role: "img",
+      "aria-label": `Express stamp, ${used ? "used" : "unused"}: ${p.name}, ${p.caption.toLowerCase()}` });
+    el.innerHTML = iconHTML(used ? "used" : "fresh", 22) + `<span class="pst-pop" aria-hidden="true">${stampHTML(p)}</span>`;
+    el.addEventListener("click", ev => { ev.stopPropagation(); const was = el.classList.contains("open"); document.querySelectorAll(".pst.open").forEach(x => x.classList.remove("open")); if (!was) el.classList.add("open"); });
+    row.append(el);
+  });
+  return row;
+}
+document.addEventListener("click", () => document.querySelectorAll(".pst.open").forEach(x => x.classList.remove("open")));
+document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".pst.open").forEach(x => { x.classList.remove("open"); x.blur(); }); });
+const tinyStamp = (state = "fresh") => h("span", { class: "tiny-stamp", html: iconHTML(state, 16), "aria-hidden": "true" });
 const ENVELOPE = `<svg viewBox="0 0 120 84" aria-hidden="true"><rect x="2" y="2" width="116" height="80" rx="4" fill="none" stroke="#E8DCCB" stroke-width="3"/><path d="M6 6 L60 46 L114 6" fill="none" stroke="#E8DCCB" stroke-width="3" stroke-linejoin="round"/><path d="M6 78 L46 40 M114 78 L74 40" fill="none" stroke="#E8DCCB" stroke-width="2" opacity=".6"/><circle cx="60" cy="46" r="13" fill="#E8DCCB"/><circle cx="60" cy="46" r="7" fill="none" stroke="#2E1630" stroke-width="2"/></svg>`;
 
 // ---------- boot ----------
@@ -218,7 +235,7 @@ async function showThread(id) {
       h("h1", { class: "thread-title" }, tp.title),
       h("div", { class: "thread-meta" },
         h("span", {}, `Begun ${fmtShort(th.created_at)}`),
-        th.status === "open" ? STAMP(th.stamps_left ?? 0) : null,
+        th.status === "open" ? stampRow(th) : null,
         h("a", { href: `/collection.html?t=${th.id}`, target: "_blank" }, "Bound collection"),
         th.status === "open" ? h("button", { class: "linkish", onclick: () => closeThread(th) }, "Close this correspondence") : null)),
     h("div", { class: "stack" }, letterEls, tail))));
@@ -253,7 +270,7 @@ function tracker(th, last) {
     const { error } = await sb.rpc("pliny_express", { p_thread: th.id });
     if (error) throw error;
     await loadDesk();
-  }, ev.currentTarget) }, `Affix an express stamp (${th.stamps_left} left)`) : null;
+  }, ev.currentTarget) }, tinyStamp(), `Affix an express stamp (${th.stamps_left} left)`) : null;
   if (tr.stage === 0) { const ms = new Date(last.recall_until) - Date.now() + 1500; setTimeout(() => { if (S.current === th.id) loadDesk(); }, Math.min(ms, 2 ** 31 - 1)); }
   return h("div", { class: "tracker paper" },
     h("div", { class: "tr-top" },
@@ -265,7 +282,7 @@ function tracker(th, last) {
     h("ol", { class: "route-track", "aria-label": "Where your letter is" },
       steps.map((s, i) => h("li", { class: i < tr.stage + 1 ? "done" : i === tr.stage + 1 ? "next" : "", "aria-current": i === tr.stage + 1 ? "step" : null }, h("i"), h("span", {}, s)))),
     h("p", { class: "arrive" }, h("span", {}, "Expected to arrive"), h("strong", {}, when),
-      th.reply_express ? h("span", { class: "express-tag" }, "Express") : null),
+      th.reply_express ? h("span", { class: "express-tag" }, tinyStamp("used"), "Express") : null),
     th.postcard_due_at ? h("p", { class: "pc-note" }, `You said you were stuck, so a postcard with a nudge will come first, on ${fmt(th.postcard_due_at)}.`) : null,
     recallBtn || expressBtn ? h("div", { class: "row" }, recallBtn, expressBtn) : null,
     err);
@@ -333,7 +350,7 @@ function composer(th) {
     h("div", { class: "options" },
       h("label", { class: "check" }, stuck, h("span", {}, h("b", {}, "I'm stuck. "),
         brisk ? "Pliny will know, and your brisk post brings the full letter tomorrow anyway." : "Pliny will send a postcard with one small nudge the next morning. The full letter still comes on its usual schedule.")),
-      !brisk && (th.stamps_left ?? 0) > 0 ? h("label", { class: "check" }, express, h("span", {}, h("b", {}, "Use an express stamp. "),
+      !brisk && (th.stamps_left ?? 0) > 0 ? h("label", { class: "check" }, express, h("span", {}, tinyStamp(), h("b", {}, " Use an express stamp. "),
         `The reply comes in about a day instead of by ${postName} post. ${th.stamps_left} of 3 left in this correspondence.`)) : null),
     h("div", { class: "row" }, h("label", { class: "attach" }, fileIn, "Enclose photos of your working"), send),
     err);
