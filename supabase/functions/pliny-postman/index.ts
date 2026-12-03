@@ -4,7 +4,7 @@
 //   2. emails "a letter has arrived" when a reply's delivery time passes;
 //   3. sends one gentle note when a student has not written back for nine days.
 // Env (Edge Functions → Secrets): ANTHROPIC_API_KEY, RESEND_API_KEY,
-//   optional PLINY_FROM (default "Pliny <pliny@fedoruk.ca>"), PLINY_SITE (default https://pliny.fedoruk.ca),
+//   optional PLINY_FROM (default "Pliny <pliny@notify.fedoruk.ca>"), PLINY_SITE (default https://pliny.fedoruk.ca),
 //   PLINY_MODEL (default claude-sonnet-5-5), PLINY_DELAY_MINUTES (testing only).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase. The cron caller's secret lives in Vault ('pliny_cron_secret').
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -13,7 +13,7 @@ import { encodeBase64 } from "jsr:@std/encoding@1/base64";
 const env = (k: string, d = "") => Deno.env.get(k) ?? d;
 const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 const SITE = env("PLINY_SITE", "https://pliny.fedoruk.ca");
-const FROM = env("PLINY_FROM", "Pliny <pliny@fedoruk.ca>");
+const FROM = env("PLINY_FROM", "Pliny <pliny@notify.fedoruk.ca>");
 const MODEL = env("PLINY_MODEL", "claude-sonnet-5-5");
 
 const SYSTEM = (name: string, topic: { title: string; subject: string; notes: string }) => `You are Pliny, who writes letters about mathematics to one person, ${name}. This correspondence is called "${topic.title}" (${topic.subject}). You are not a tutor and not a chat assistant. You are an unhurried, curious correspondent who trusts ${name} completely to find things out for themselves.

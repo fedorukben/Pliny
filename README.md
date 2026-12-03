@@ -31,7 +31,7 @@ Pliny's voice and rules (never gives answers or proofs, follows the student's re
 
 ## Setup checklist
 
-- **Edge Function secrets** (Supabase → Edge Functions → Secrets, Cicero project): `ANTHROPIC_API_KEY`, `RESEND_API_KEY`. Optional: `PLINY_FROM` (default `Pliny <pliny@fedoruk.ca>`, needs fedoruk.ca verified in Resend), `PLINY_MODEL` (default `claude-sonnet-5-5`), `PLINY_DELAY_MINUTES` (testing only: replies arrive after this many minutes instead of days; delete it for real use).
+- **Edge Function secrets** (Supabase → Edge Functions → Secrets, Cicero project): `ANTHROPIC_API_KEY`, `RESEND_API_KEY`. Optional: `PLINY_FROM` (default `Pliny <pliny@notify.fedoruk.ca>`, the notify.fedoruk.ca domain is already verified in Resend), `PLINY_MODEL` (default `claude-sonnet-5-5`), `PLINY_DELAY_MINUTES` (testing only: replies arrive after this many minutes instead of days; delete it for real use).
 - **GitHub Pages:** Settings → Pages → Deploy from branch `main`, folder `/`. Custom domain `pliny.fedoruk.ca` (the `CNAME` file sets it), then tick Enforce HTTPS.
 - **DNS:** a `CNAME` record for `pliny` pointing to `fedorukben.github.io`.
 - **Sign-in codes:** Pliny uses Cicero's email sign-in with a typed code. Cicero's Supabase email template must include the code (`{{ .Token }}`).
