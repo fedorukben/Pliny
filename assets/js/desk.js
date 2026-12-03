@@ -1,11 +1,11 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { stampsFor, stampHTML, iconHTML } from "./stamps.js";
+import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
 const app = document.getElementById("app");
-const S = { session: null, member: null, topics: [], threads: [], letters: {}, current: null };
+const S = { session: null, member: null, topics: [], threads: [], letters: {}, current: null, album: [] };
 
 // ---------- tiny DOM helper (text is always set as text, never HTML) ----------
 function h(tag, attrs = {}, ...kids) {
@@ -40,15 +40,45 @@ function postPicker(name, current) {
 function stampRow(th) {
   const left = Math.max(0, Math.min(3, th.stamps_left ?? 0));
   const row = h("span", { class: "stamps", title: `${left} express stamp${left === 1 ? "" : "s"} left. One brings a reply in about a day.` });
-  stampsFor(th.id).forEach((p, i) => {
-    const used = i >= left;
-    const el = h("span", { class: "pst" + (used ? " is-used" : ""), tabindex: "0", role: "img",
-      "aria-label": `Express stamp, ${used ? "used" : "unused"}: ${p.name}, ${p.caption.toLowerCase()}` });
-    el.innerHTML = iconHTML(used ? "used" : "fresh", 22) + `<span class="pst-pop" aria-hidden="true">${stampHTML(p)}</span>`;
+  const dealt = (th.stamp_nos?.length === 3 && th.stamp_nos.every(byNo)) ? th.stamp_nos.map(byNo) : stampsFor(th.id);
+  dealt.forEach((p, i) => {
+    const slot = i + 1, used = i >= left, inverted = !!th.stamp_inverted?.[i];
+    const have = () => S.album.some(a => a.thread_id === th.id && a.slot === slot);
+    const label = `${RARITY[p.rarity]}${inverted ? ", misprint" : ""}: ${p.name}`;
+    const el = h("span", { class: "pst" + (used ? " is-used" : "") + (inverted ? " is-rare" : p.rarity !== "common" ? " is-" + p.rarity.replace(" ", "") : ""), tabindex: "0", role: "button",
+      "aria-label": `Express stamp, ${used ? "used" : "unused"}. ${label}, ${p.caption.toLowerCase()}. Press to open.` });
+    el.innerHTML = iconHTML(used ? "used" : "fresh", 22);
+    const btn = h("button", { type: "button", class: "collect" });
+    const drawBtn = () => {
+      const got = have(), any = S.album.some(a => a.stamp_no === p.no);
+      btn.disabled = got;
+      btn.textContent = got ? "In your album" : any ? "Add another to my album" : "Add to my album";
+    };
+    btn.addEventListener("click", async ev => {
+      ev.stopPropagation(); btn.disabled = true; btn.textContent = "Adding…";
+      const { data, error } = await sb.rpc("pliny_collect", { p_thread: th.id, p_slot: slot });
+      if (error) { btn.textContent = friendly(error); return; }
+      S.album.push({ thread_id: th.id, slot, stamp_no: data.stamp_no, inverted: data.inverted });
+      drawBtn(); toast(`${p.name} is in your album. ${data.count} of ${POOL.length} collected.`);
+    });
+    drawBtn();
+    const pop = h("span", { class: "pst-pop" },
+      h("span", { class: "pst-card", html: stampHTML(p, inverted), "aria-hidden": "true" }),
+      h("span", { class: "pst-bar" },
+        h("span", { class: "rar r-" + (inverted ? "misprint" : p.rarity.replace(" ", "")) }, inverted ? `Misprint · ${RARITY[p.rarity]}` : RARITY[p.rarity]),
+        btn));
+    el.append(pop);
     el.addEventListener("click", ev => { ev.stopPropagation(); const was = el.classList.contains("open"); document.querySelectorAll(".pst.open").forEach(x => x.classList.remove("open")); if (!was) el.classList.add("open"); });
+    el.addEventListener("keydown", ev => { if (ev.target === el && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); el.click(); } });
     row.append(el);
   });
   return row;
+}
+function toast(msg) {
+  let t = document.getElementById("toast");
+  if (!t) { t = h("div", { id: "toast", role: "status" }); document.body.append(t); }
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3600);
 }
 document.addEventListener("click", () => document.querySelectorAll(".pst.open").forEach(x => x.classList.remove("open")));
 document.addEventListener("keydown", e => { if (e.key === "Escape") document.querySelectorAll(".pst.open").forEach(x => { x.classList.remove("open"); x.blur(); }); });
@@ -137,11 +167,12 @@ function renderSetup() {
 
 // ---------- the desk ----------
 async function loadDesk(openPicker = false) {
-  const [{ data: topics }, { data: threads }] = await Promise.all([
+  const [{ data: topics }, { data: threads }, { data: album }] = await Promise.all([
     sb.from("pliny_topics").select("slug,number,title,blurb").order("number"),
-    sb.from("pliny_threads").select("id,topic_slug,status,created_at,stamps_left,reply_due_at,reply_sealed_at,reply_express,postcard_due_at").order("created_at", { ascending: false }),
+    sb.from("pliny_threads").select("id,topic_slug,status,created_at,stamps_left,reply_due_at,reply_sealed_at,reply_express,postcard_due_at,stamp_nos,stamp_inverted").order("created_at", { ascending: false }),
+    sb.from("pliny_album").select("thread_id,slot,stamp_no,inverted"),
   ]);
-  S.topics = topics || []; S.threads = threads || [];
+  S.topics = topics || []; S.threads = threads || []; S.album = album || [];
   if (S.threads.length) {
     const { data: ls } = await sb.from("pliny_letters").select("id,thread_id,author,kind,created_at,deliver_at,recall_until").in("thread_id", S.threads.map(t => t.id)).order("created_at");
     S.lastBy = {}; S.lastPliny = {};

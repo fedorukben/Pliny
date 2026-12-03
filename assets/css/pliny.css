@@ -83,7 +83,7 @@ a:hover { text-decoration-thickness: 2px; }
 .site-head .lockup img { height: 3rem; width: auto; }
 .site-head nav { display: flex; gap: 2rem; align-items: center; font-family: var(--display); font-size: .74rem; letter-spacing: .24em; text-transform: uppercase; }
 .site-head nav a, .site-head nav button { text-decoration: none; color: var(--muted); background: none; border: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; padding: .5rem 0; }
-.site-head nav a:hover, .site-head nav button:hover { color: var(--off); }
+.site-head nav a:hover, .site-head nav button:hover, .site-head nav a[aria-current="page"] { color: var(--off); }
 .site-head nav .pill { color: var(--off); border: 1px solid var(--rule-strong); padding: .7rem 1.1rem; }
 .site-head nav .pill:hover { border-color: var(--off); }
 
@@ -339,15 +339,26 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
 .pst > .picon { transition: transform .25s ease; }
 .pst:hover > .picon, .pst:focus-visible > .picon, .pst.open > .picon { transform: translateY(-3px) rotate(-6deg); }
 .pst:focus-visible > .picon { outline: 2px solid var(--off); outline-offset: 3px; }
-.pst-pop { position: absolute; left: 50%; top: 2.6rem; z-index: 30; pointer-events: none; opacity: 0;
+.pst-pop { position: absolute; left: 50%; top: 27px; padding-top: 14px; z-index: 30; pointer-events: none; opacity: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; line-height: 1.2; cursor: default;
   transform: translateX(-50%) scale(.12) rotate(-8deg); transform-origin: 50% 0;
   transition: transform .45s cubic-bezier(.2,1.3,.4,1), opacity .2s; }
-.pst:hover .pst-pop, .pst:focus-visible .pst-pop, .pst.open .pst-pop { opacity: 1; transform: translateX(-50%) scale(1) rotate(-3deg); }
+.pst:hover .pst-pop, .pst:focus-visible .pst-pop, .pst:focus-within .pst-pop, .pst.open .pst-pop { opacity: 1; pointer-events: auto; transform: translateX(-50%) scale(1) rotate(-3deg); }
+.pst-card { display: block; }
+.pst-bar { display: flex; align-items: center; gap: 10px; background: var(--aub); border: 1px solid rgba(232,220,203,.25); padding: 6px 6px 6px 12px; box-shadow: 0 10px 24px rgba(0,0,0,.4); white-space: nowrap; transform: rotate(3deg); }
+.pst-bar .rar { font-family: var(--display); font-size: .66rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.pst-bar .rar.r-rare, .pst-bar .rar.r-veryrare, .pst-bar .rar.r-misprint { color: #D9B45A; }
+.pst-bar .rar.r-scarce { color: #CDBFD2; }
+.pst-bar .collect { font: inherit; font-family: var(--display); font-size: .66rem; letter-spacing: .18em; text-transform: uppercase; background: var(--off); color: var(--aub); border: 0; padding: .55rem .8rem; cursor: pointer; }
+.pst-bar .collect:hover:not([disabled]) { background: #fff; }
+.pst-bar .collect[disabled] { background: transparent; color: var(--off); border: 1px solid rgba(232,220,203,.35); cursor: default; }
+.pst.is-rare > .picon, .pst.is-veryrare > .picon { filter: drop-shadow(0 0 3px rgba(217,180,90,.85)); }
+#toast { position: fixed; left: 50%; bottom: 1.6rem; transform: translate(-50%, 2rem); opacity: 0; transition: .3s; z-index: 50; background: var(--off); color: var(--aub); padding: .8rem 1.2rem; box-shadow: 0 12px 30px rgba(0,0,0,.45); font-size: 1.02rem; max-width: 90vw; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
 .pst.is-used .pst-pop .pstamp::after { content: ""; position: absolute; left: 18px; right: 18px; top: 34px; height: 96px; z-index: 3; pointer-events: none;
   background: repeating-linear-gradient(176deg, transparent 0 15px, rgba(46,22,48,.5) 15px 17px); }
 @media (max-width: 640px) {
   .pst-pop { position: fixed; left: 50%; top: 50%; transform-origin: 50% 50%; transform: translate(-50%, -50%) scale(.12) rotate(-8deg); }
-  .pst:hover .pst-pop, .pst:focus-visible .pst-pop, .pst.open .pst-pop { transform: translate(-50%, -50%) scale(1) rotate(-3deg); }
+  .pst:hover .pst-pop, .pst:focus-visible .pst-pop, .pst:focus-within .pst-pop, .pst.open .pst-pop { transform: translate(-50%, -50%) scale(1) rotate(-3deg); }
 }
 @media (prefers-reduced-motion: reduce) { .pst-pop, .pst > .picon { transition: opacity .2s; } }
 
@@ -363,7 +374,18 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
 .pstamp-foot { padding: 8px 10px 9px; border-top: 1px solid var(--ink); text-align: center; }
 .pstamp-foot p { margin: 0; }
 .pstamp-foot .n { font-family: var(--display); letter-spacing: .08em; line-height: 1.1; font-weight: 600; }
-.pstamp-foot .d { margin-top: 3px; font-style: italic; font-size: 13px; }
+.pstamp-foot .d { margin-top: 3px; font-style: italic; font-size: 13px; display: flex; justify-content: center; align-items: center; gap: 7px; }
+.pstamp .marks { display: inline-flex; gap: 3px; }
+.pstamp .marks i { width: 6px; height: 6px; background: #B8892E; transform: rotate(45deg); display: block; }
+/* Rarer stamps: a gold rule inside the frame; very rare: a gold frame and a slow sheen. */
+.pstamp.r-rare .pstamp-frame, .pstamp.r-veryrare .pstamp-frame { box-shadow: inset 0 0 0 2px #EFE5D3, inset 0 0 0 3.5px #B8892E; }
+.pstamp.r-veryrare .pstamp-frame { border-color: #B8892E; }
+.pstamp.r-veryrare::before { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; mix-blend-mode: soft-light;
+  background: linear-gradient(115deg, transparent 30%, rgba(255,236,170,.75) 45%, transparent 60%) 0 0 / 250% 100%; animation: sheen 4.5s ease-in-out infinite; }
+@keyframes sheen { 0% { background-position: 120% 0; } 60%, 100% { background-position: -120% 0; } }
+/* The misprint: picture printed upside down, like the Inverted Jenny. */
+.pstamp.inverted .pstamp-pic svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .pstamp.r-veryrare::before { animation: none; } }
 
 /* ---------- composer options ---------- */
 .compose .options { margin-top: 1.4rem; border-top: 1px solid var(--rule-ink); padding-top: 1.1rem; }
@@ -413,6 +435,36 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
 .postcard .pc-lines { width: 100%; display: grid; gap: 1.5rem; }
 .postcard .pc-lines i { border-bottom: 1px solid var(--rule-ink); }
 @media (max-width: 560px) { .postcard { grid-template-columns: minmax(0, 1fr); margin-left: 0; } .postcard .pc-side { display: none; } .postcard .pc-text { border: 0; } }
+
+/* ---------- the stamp album ---------- */
+.album-head { max-width: 46rem; padding: clamp(2rem, 6vw, 4rem) 0 2.4rem; }
+.album-head h1 { font-weight: 400; font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: 1.02; margin: 0 0 1.6rem; }
+.album-head h1 em { font-style: italic; color: var(--muted); }
+.album .progress { height: 3px; background: rgba(232,220,203,.14); margin: 0 0 1.2rem; }
+.album .progress span { display: block; height: 100%; background: linear-gradient(90deg, var(--off), #D9B45A); }
+.album .tiers { list-style: none; padding: 0; margin: 0 0 1.4rem; display: flex; flex-wrap: wrap; gap: .6rem 1.8rem; color: var(--muted); }
+.album .tiers b { color: var(--off); font-weight: 500; }
+.album .rar { font-family: var(--display); font-size: .7rem; letter-spacing: .2em; text-transform: uppercase; }
+.album .rar.r-rare, .album .rar.r-veryrare, .album .rar.r-misprint { color: #D9B45A; }
+.album .lede { color: var(--muted); max-width: 40rem; }
+.leaf { background: rgba(0,0,0,.18); border: 1px solid rgba(232,220,203,.1); padding: clamp(1.4rem, 4vw, 2.6rem); margin: 0 0 2.4rem; }
+.leaf h2 { font-family: var(--display); font-weight: 500; font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); margin: 0 0 1.6rem; }
+.misprint-leaf { border-color: rgba(217,180,90,.4); }
+.misprint-leaf .fine { margin: -1rem 0 1.6rem; }
+.mounts { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 2.2rem 1.4rem; justify-items: center; }
+.mount { width: 196px; display: flex; flex-direction: column; align-items: center; gap: .7rem; }
+.mount .hold { position: relative; width: 196px; height: 243px; transition: transform .3s; }
+.mount .hold .pstamp { transform: scale(.784); transform-origin: 0 0; }
+.mount:hover .hold { transform: translateY(-4px) rotate(-1.5deg); }
+.mount .dupes { position: absolute; right: -6px; top: -8px; z-index: 4; background: var(--off); color: var(--aub); font-family: var(--display); font-size: .74rem; letter-spacing: .1em; padding: .25rem .5rem; box-shadow: 0 4px 10px rgba(0,0,0,.35); }
+.mount .cap { margin: 0; font-size: .98rem; color: var(--muted); text-align: center; }
+.mount .cap .no { font-family: var(--display); font-size: .74rem; letter-spacing: .14em; margin-right: .25rem; color: var(--off); }
+.mount .hole { width: 196px; height: 243px; box-sizing: border-box; border: 1.5px dashed rgba(232,220,203,.22); background: rgba(232,220,203,.03); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .8rem; }
+.mount .hole .no { font-family: var(--display); font-size: 2.2rem; color: rgba(232,220,203,.35); }
+.mount .hole .q { font-style: italic; color: rgba(232,220,203,.4); font-size: .95rem; }
+.mount .hole .marks { display: inline-flex; gap: 4px; min-height: 7px; }
+.mount .hole .marks i { width: 7px; height: 7px; background: rgba(217,180,90,.55); transform: rotate(45deg); display: block; }
+.mount.missing.r-rare .hole, .mount.missing.r-veryrare .hole { border-color: rgba(217,180,90,.35); }
 
 /* ---------- footer ---------- */
 .site-foot { border-top: 1px solid var(--rule); padding: 4rem 0 3.4rem; color: var(--muted); font-size: 1rem; background: var(--aub-deep); }
