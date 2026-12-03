@@ -23,7 +23,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--aub); color: var(--off);
+  margin: 0; background: var(--aub) url("../img/pattern.svg"); color: var(--off);
   font-family: var(--body); font-size: 1.1875rem; line-height: 1.6;
   font-feature-settings: "onum" 1, "liga" 1, "kern" 1;
   -webkit-font-smoothing: antialiased;
@@ -101,7 +101,7 @@ a:hover { text-decoration-thickness: 2px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
 .band { border-top: 1px solid var(--rule); padding: clamp(3.5rem, 8vw, 6.5rem) 0; }
-.band.deep { background: var(--aub-deep); }
+.band.deep { background: var(--aub-deep) url("../img/pattern.svg"); }
 .band h2 { font-family: var(--body); font-weight: 400; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; margin: 0 0 1.2rem; }
 .band .intro { max-width: var(--measure); color: #DCCEBB; margin: 0 0 3rem; }
 
