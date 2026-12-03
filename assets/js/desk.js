@@ -1,6 +1,6 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=d994c7c";
+import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=6305153";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
@@ -86,11 +86,15 @@ const tinyStamp = (state = "fresh") => h("span", { class: "tiny-stamp", html: ic
 const ENVELOPE = `<svg viewBox="0 0 120 84" aria-hidden="true"><rect x="2" y="2" width="116" height="80" rx="4" fill="none" stroke="#E8DCCB" stroke-width="3"/><path d="M6 6 L60 46 L114 6" fill="none" stroke="#E8DCCB" stroke-width="3" stroke-linejoin="round"/><path d="M6 78 L46 40 M114 78 L74 40" fill="none" stroke="#E8DCCB" stroke-width="2" opacity=".6"/><circle cx="60" cy="46" r="13" fill="#E8DCCB"/><circle cx="60" cy="46" r="7" fill="none" stroke="#2E1630" stroke-width="2"/></svg>`;
 
 // ---------- boot ----------
-sb.auth.onAuthStateChange((_e, session) => {
+sb.auth.onAuthStateChange((event, session) => {
+  if (event === "SIGNED_OUT") { location.replace("/"); return; } // signed out here or in another tab: back to the front page
   const was = S.session?.user?.id; S.session = session;
   if ((session?.user?.id || null) !== (was || null)) boot();
 });
-document.getElementById("sign-out").addEventListener("click", async () => { await sb.auth.signOut(); location.hash = ""; });
+document.getElementById("sign-out").addEventListener("click", async ev => {
+  ev.currentTarget.disabled = true;
+  try { await sb.auth.signOut(); } finally { location.replace("/"); }
+});
 document.getElementById("open-settings").addEventListener("click", openSettings);
 window.addEventListener("hashchange", () => { if (S.member) showThread(location.hash.slice(1) || null); });
 
