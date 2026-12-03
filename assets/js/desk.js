@@ -35,6 +35,7 @@ document.getElementById("open-settings").addEventListener("click", openSettings)
 window.addEventListener("hashchange", () => { if (S.member) showThread(location.hash.slice(1) || null); });
 
 async function boot() {
+  if (await redeemCiceroToken()) { /* the auth listener reboots once the session lands */ }
   const { data } = await sb.auth.getSession(); S.session = data.session;
   document.getElementById("acct").hidden = !S.session;
   if (!S.session) return renderSignIn();
@@ -47,45 +48,33 @@ async function boot() {
 boot();
 
 // ---------- sign in with Cicero ----------
-function renderSignIn() {
-  const err = h("p", { class: "err", hidden: true });
-  const email = h("input", { id: "email", type: "email", required: true, autocomplete: "email", inputmode: "email" });
-  const go = h("button", { class: "btn" }, "Email me a code");
-  const form = h("form", { class: "paper card", onsubmit: async ev => {
-    ev.preventDefault(); err.hidden = true; go.disabled = true; go.textContent = "Sending…";
-    const { error } = await sb.auth.signInWithOtp({ email: email.value.trim(), options: { shouldCreateUser: true } });
-    go.disabled = false; go.textContent = "Email me a code";
-    if (error) { err.textContent = friendly(error); err.hidden = false; return; }
-    renderCode(email.value.trim());
-  } },
-    h("p", { class: "eyebrow", style: "color:var(--muted-ink)" }, "Sign in with Cicero"),
-    h("h2", {}, "Come in and sit down."),
-    h("p", {}, "Pliny uses your Cicero account. Enter your email and we'll send you a sign-in code. If you don't have a Cicero account yet, this makes one."),
-    h("div", { class: "field" }, h("label", { for: "email" }, "Email"), email),
-    err, go,
-    h("p", { class: "ok", style: "margin-top:1.4rem;font-size:1rem" }, "The email comes from Cicero, Pliny's sister. Pliny is for adults (18+).")
-  );
-  app.replaceChildren(h("div", { style: "display:grid;place-items:center;padding:3rem 0 6rem" }, form));
-  email.focus();
+// The button sends people to cicero.fedoruk.ca/connect.html, which signs them in to Cicero (or uses the session they
+// already have there) and returns here with a single-use token for the same account: #cicero_token=...
+const CICERO_BTN = `<span class="cic-mark" aria-hidden="true"><i></i></span><span class="cic-text">Sign in with <b>cicero<i></i></b></span>`;
+function ciceroHref() {
+  const back = location.origin + "/desk.html";
+  return `${C.ciceroUrl}/connect.html?app=pliny&return=${encodeURIComponent(back)}`;
 }
-function renderCode(addr) {
-  const err = h("p", { class: "err", hidden: true });
-  const code = h("input", { id: "code", type: "text", class: "code-input", inputmode: "numeric", autocomplete: "one-time-code", pattern: "[0-9]{6,10}", maxlength: "10", required: true });
-  const go = h("button", { class: "btn" }, "Sign in");
-  const form = h("form", { class: "paper card", onsubmit: async ev => {
-    ev.preventDefault(); err.hidden = true; go.disabled = true;
-    const { error } = await sb.auth.verifyOtp({ email: addr, token: code.value.trim(), type: "email" });
-    go.disabled = false;
-    if (error) { err.textContent = /expired|invalid/i.test(error.message) ? "That code didn't work. Check it, or send a new one." : friendly(error); err.hidden = false; }
-  } },
-    h("h2", {}, "Check your email."),
-    h("p", {}, "We sent a code to ", h("strong", {}, addr), ". Type it here. (The email also has a sign-in link; that one opens Cicero, so use the code for Pliny.)"),
-    h("div", { class: "field" }, h("label", { for: "code" }, "Code"), code),
-    err,
-    h("div", { style: "display:flex;gap:1rem;flex-wrap:wrap;align-items:center" }, go, h("button", { type: "button", class: "linkish", onclick: renderSignIn }, "Use a different email"))
-  );
-  app.replaceChildren(h("div", { style: "display:grid;place-items:center;padding:3rem 0 6rem" }, form));
-  code.focus();
+async function redeemCiceroToken() {
+  const m = location.hash.match(/^#cicero_token=([^&]+)/);
+  if (!m) return false;
+  history.replaceState(null, "", location.pathname);
+  app.replaceChildren(h("p", { class: "empty" }, "Signing you in with Cicero…"));
+  let { error } = await sb.auth.verifyOtp({ token_hash: decodeURIComponent(m[1]), type: "magiclink" });
+  if (error) ({ error } = await sb.auth.verifyOtp({ token_hash: decodeURIComponent(m[1]), type: "email" }));
+  if (error) { S.signInError = "That sign-in link has expired or was already used. Please try again."; }
+  return true;
+}
+function renderSignIn() {
+  app.replaceChildren(h("div", { class: "signin" },
+    h("div", { class: "paper card signin-card" },
+      h("img", { class: "signin-mark", src: "/assets/img/mark-aubergine.svg", alt: "" }),
+      h("p", { class: "eyebrow ink" }, "Your writing desk"),
+      h("h2", {}, "Come in and sit down."),
+      h("p", {}, "Pliny uses your Cicero account, so there's no new password to remember. If you don't have one yet, Cicero will make one for you."),
+      S.signInError ? h("p", { class: "err" }, S.signInError) : null,
+      h("a", { class: "cicero-btn", href: ciceroHref(), html: CICERO_BTN }),
+      h("p", { class: "fine" }, "You'll go to cicero.fedoruk.ca to sign in, then come straight back here. Pliny is for adults (18+)."))));
 }
 
 // ---------- first visit ----------
@@ -190,7 +179,7 @@ async function showThread(id) {
   else tail = composer(th);
 
   app.replaceChildren(h("div", { class: "desk" }, drawer(), h("section", {},
-    h("header", { style: "margin-bottom:2.4rem" },
+    h("header", { class: "thread-head" },
       h("p", { class: "eyebrow" }, tp.subject),
       h("h1", { class: "thread-title" }, tp.title),
       h("div", { class: "thread-meta" },

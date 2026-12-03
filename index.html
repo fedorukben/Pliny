@@ -19,92 +19,103 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
 <link rel="stylesheet" href="/assets/css/pliny.css">
+<script>document.documentElement.classList.add("js")</script>
 </head>
 <body>
 <header class="wrap site-head">
   <a class="lockup" href="/" aria-label="Pliny, home"><img src="/assets/img/lockup-offwhite.svg" alt="Pliny"></a>
   <nav aria-label="Main">
     <a class="hide-sm" href="#how">How it works</a>
-    <a class="hide-sm" href="#threads">Correspondences</a>
-    <a href="/desk.html">Your desk</a>
+    <a class="hide-sm" href="#letters">Correspondences</a>
+    <a class="pill" href="/desk.html">Your desk</a>
   </nav>
 </header>
 
 <main>
   <section class="wrap hero">
-    <div class="stagger">
-      <p class="eyebrow">Slow-mail mathematics</p>
-      <h1>Mathematics,<br><em>one letter at a time.</em></h1>
+    <div class="hero-face" aria-hidden="true">
+      <svg class="ring" viewBox="0 0 400 400"><defs><path id="ring" d="M200,200 m-186,0 a186,186 0 1,1 372,0 a186,186 0 1,1 -372,0"/></defs>
+        <text textLength="1160" lengthAdjust="spacing"><textPath href="#ring" textLength="1160" lengthAdjust="spacing">PLINY · MATHEMATICS BY LETTER · PATIENCE · PLINY · MATHEMATICS BY LETTER · PATIENCE ·</textPath></text></svg>
+      <div class="rim"></div>
+      <img src="/assets/img/mark-offwhite.svg" alt="">
+    </div>
+    <div class="hero-copy stagger">
+      <p class="eyebrow est">Est. MMXXVI · Slow-mail mathematics</p>
+      <h1>Mathematics, <span class="l2">one letter</span><span class="l3">at a time.</span></h1>
       <p class="lede">A patient correspondent writes to you every few days with a puzzle, an observation, a question. You think in between. Nothing is instant, and that is the point.</p>
       <div class="actions">
-        <a class="btn" href="/desk.html">Begin a correspondence</a>
-        <a class="btn ghost" href="#letter">Read a first letter</a>
+        <a class="btn" href="/desk.html">Begin a correspondence <span class="arrow">→</span></a>
+        <a class="btn ghost" href="#first-letter">Read a first letter</a>
       </div>
-      <p class="note">Free while in beta. You sign in with your Cicero account.</p>
-    </div>
-    <div class="coin" aria-hidden="true">
-      <svg class="legend" viewBox="0 0 400 400">
-        <defs><path id="ring" d="M200,200 m-172,0 a172,172 0 1,1 344,0 a172,172 0 1,1 -344,0"/></defs>
-        <text textLength="1068" lengthAdjust="spacing"><textPath href="#ring" textLength="1068" lengthAdjust="spacing">PLINY · MATHEMATICS BY LETTER · PATIENCE · PLINY · MATHEMATICS BY LETTER · PATIENCE ·</textPath></text>
-      </svg>
-      <img src="/assets/img/mark-offwhite.svg" alt="">
+      <p class="note">Free while in beta. Sign in with your Cicero account.</p>
     </div>
   </section>
 
-  <section class="band" id="how">
+  <div class="legend-band" aria-hidden="true"><div class="legend-track"><span>Dear friend</span> <span>Take your time</span> <span>I am in no hurry</span> <span>Mathematics by letter</span> <span>Yours, Pliny</span> <span>Half a reason is welcome</span> <span>Patience is a method</span> <span>Dear friend</span> <span>Take your time</span> <span>I am in no hurry</span> <span>Mathematics by letter</span> <span>Yours, Pliny</span> <span>Half a reason is welcome</span> <span>Patience is a method</span></div></div>
+
+  <section class="section" id="how">
     <div class="wrap">
-      <p class="eyebrow">How it works</p>
-      <h2>A correspondence, not a course.</h2>
-      <p class="intro">There are no lessons, no videos and no answers handed over. There are letters, and the time between them.</p>
-      <ol class="steps">
-        <li><h3>Choose a correspondence</h3><p>Each one begins with a single question Pliny can't stop thinking about.</p></li>
-        <li><h3>Read the first letter</h3><p>It arrives at once. Read it slowly. Draw something. Try a small case.</p></li>
-        <li><h3>Write back when ready</h3><p>Send your thinking, half-formed is welcome, with photos of your working if you like.</p></li>
-        <li><h3>Wait a little</h3><p>Pliny replies in two to four days, to what you actually wrote, and asks the next question.</p></li>
+      <div class="section-head">
+        <div><p class="section-no">I · How it works</p><h2 class="reveal">A correspondence, <em>not a course.</em></h2></div>
+        <p class="reveal d1">There are no lessons, no videos and no answers handed over. There are letters, and the time between them, which is where the thinking happens.</p>
+      </div>
+      <ol class="route">
+        <li class="reveal"><div class="stop"><svg viewBox="0 0 40 40" fill="none" stroke="#E8DCCB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="14" width="28" height="19" rx="1.5"/><path d="M6 15 L20 25 L34 15"/><path d="M10 14 V6 H30 V14"/><path d="M14 10 H26"/></svg></div><p class="day">Day one</p><h3>A letter arrives</h3><p>Choose a correspondence and Pliny's first letter is waiting at once: one question it can't stop thinking about.</p></li>
+        <li class="reveal d1"><div class="stop"><svg viewBox="0 0 40 40" fill="none" stroke="#E8DCCB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M31 6 C20 8 13 16 11 28 L14 29 C17 19 23 12 31 6Z"/><path d="M11 28 L9 34"/><path d="M15 21 L21 19"/></svg></div><p class="day">Whenever you're ready</p><h3>You write back</h3><p>Send your thinking, half-formed is welcome, with photos of your working if you like.</p></li>
+        <li class="reveal d2"><div class="stop"><svg viewBox="0 0 40 40" fill="none" stroke="#E8DCCB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6 H28 M12 34 H28"/><path d="M14 6 C14 14 26 15 26 20 C26 25 14 26 14 34"/><path d="M26 6 C26 14 14 15 14 20 C14 25 26 26 26 34"/><path d="M17 31 H23"/></svg></div><p class="day">Two to four days</p><h3>You wait a little</h3><p>Your letter is with the post. Ideas keep working on you in the meantime; that's the point.</p></li>
+        <li class="reveal d3"><div class="stop"><svg viewBox="0 0 40 40" fill="none" stroke="#E8DCCB" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="20" cy="20" r="12"/><circle cx="20" cy="20" r="7.5" stroke-dasharray="1.5 2.5"/><path d="M8 32 L4 37 M32 32 L36 37"/></svg></div><p class="day">A morning soon after</p><h3>Pliny replies</h3><p>To what you actually wrote, never with the answer, always with the next good question.</p></li>
       </ol>
     </div>
   </section>
 
-  <section class="band deep">
-    <div class="wrap slow">
-      <blockquote>“I would rather have your half-reason than someone else's whole one.”<footer class="eyebrow">From Pliny's first letter on odd numbers</footer></blockquote>
-      <div>
-        <h2>Why so slow?</h2>
-        <p>Everything else answers instantly. Pliny doesn't, on purpose. Ideas tend to come together away from the desk: on a walk, in the shower, the next morning. A few days between letters leaves room for that.</p>
-        <p>Pliny never gives you the answer, never writes your proof for you, and never marks you wrong. It follows your reasoning, asks the question that makes the next step yours, and trusts you to get there.</p>
-        <p>When a correspondence ends, the whole exchange can be printed as a bound collection: a small book you wrote half of.</p>
+  <section class="section deep">
+    <div class="wrap quote-band">
+      <blockquote class="big-quote reveal"><p>I would rather have your half-reason than someone else's whole one.</p><footer>Pliny, in a first letter</footer></blockquote>
+      <div class="side reveal d1">
+        <h3>Why so slow</h3>
+        <p>Everything else answers instantly. Pliny doesn't, on purpose. Ideas come together away from the desk: on a walk, in the shower, the next morning.</p>
+        <h3>Never the answer</h3>
+        <p>Pliny never writes your proof and never marks you wrong. It follows your reasoning and asks the question that makes the next step yours.</p>
+        <h3>A book you wrote half of</h3>
+        <p>When a correspondence ends, print the whole exchange as a bound collection.</p>
       </div>
     </div>
   </section>
 
-  <section class="band" id="threads">
+  <section class="section" id="letters">
     <div class="wrap">
-      <p class="eyebrow">Correspondences</p>
-      <h2>Three letters are waiting.</h2>
-      <p class="intro">Each begins from a real question in mathematics and goes wherever your thinking takes it. Keep up to three open at once.</p>
-      <div class="threads">
-        <article class="thread-card"><p class="eyebrow">Recurrences</p><h3>A Board of Dominoes</h3><p>Pliny has been counting the ways to cover a narrow board with dominoes, and suspects what comes next.</p></article>
-        <article class="thread-card"><p class="eyebrow">Graph theory</p><h3>Handshakes at Dinner</h3><p>At every dinner Pliny hosts, the number of guests who shook an odd number of hands comes out even. Coincidence?</p></article>
-        <article class="thread-card"><p class="eyebrow">Induction</p><h3>Odd Numbers and Squares</h3><p>Adding the first few odd numbers keeps landing on perfect squares. Pliny wants to know whether it can be trusted.</p></article>
+      <div class="section-head">
+        <div><p class="section-no">II · Correspondences</p><h2 class="reveal">Three letters <em>are waiting.</em></h2></div>
+        <p class="reveal d1">Each begins from a real question in mathematics and goes wherever your thinking takes it. Keep up to three open at once.</p>
+      </div>
+      <div class="envelopes">
+        <a class="envelope reveal d1" href="/desk.html"><svg class="postmark" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="pm0" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"/></defs><circle cx="50" cy="50" r="46" fill="none" stroke="#2E1630" stroke-width="1.6"/><circle cx="50" cy="50" r="28" fill="none" stroke="#2E1630" stroke-width="1"/><text><textPath href="#pm0">PLINY · RECURRENCES · PLINY · RECURRENCES ·</textPath></text><text x="50" y="47" text-anchor="middle" style="font-size:9px;letter-spacing:.1em">N° I</text><text x="50" y="59" text-anchor="middle" style="font-size:6.5px">MMXXVI</text></svg><span class="seal" aria-hidden="true"><img src="/assets/img/mark-offwhite.svg" alt=""></span>
+          <p class="subj">Recurrences</p><h3>A Board of Dominoes</h3><p>Pliny has been counting the ways to cover a narrow board with dominoes, and suspects what comes next.</p><span class="open">Open this letter</span></a>
+        <a class="envelope reveal d2" href="/desk.html"><svg class="postmark" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="pm1" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"/></defs><circle cx="50" cy="50" r="46" fill="none" stroke="#2E1630" stroke-width="1.6"/><circle cx="50" cy="50" r="28" fill="none" stroke="#2E1630" stroke-width="1"/><text><textPath href="#pm1">PLINY · GRAPH THEORY · PLINY · GRAPH THEORY ·</textPath></text><text x="50" y="47" text-anchor="middle" style="font-size:9px;letter-spacing:.1em">N° II</text><text x="50" y="59" text-anchor="middle" style="font-size:6.5px">MMXXVI</text></svg><span class="seal" aria-hidden="true"><img src="/assets/img/mark-offwhite.svg" alt=""></span>
+          <p class="subj">Graph theory</p><h3>Handshakes at Dinner</h3><p>At every dinner Pliny hosts, the number of guests who shook an odd number of hands comes out even. Coincidence?</p><span class="open">Open this letter</span></a>
+        <a class="envelope reveal d3" href="/desk.html"><svg class="postmark" viewBox="0 0 100 100" aria-hidden="true"><defs><path id="pm2" d="M50,50 m-36,0 a36,36 0 1,1 72,0 a36,36 0 1,1 -72,0"/></defs><circle cx="50" cy="50" r="46" fill="none" stroke="#2E1630" stroke-width="1.6"/><circle cx="50" cy="50" r="28" fill="none" stroke="#2E1630" stroke-width="1"/><text><textPath href="#pm2">PLINY · INDUCTION · PLINY · INDUCTION ·</textPath></text><text x="50" y="47" text-anchor="middle" style="font-size:9px;letter-spacing:.1em">N° III</text><text x="50" y="59" text-anchor="middle" style="font-size:6.5px">MMXXVI</text></svg><span class="seal" aria-hidden="true"><img src="/assets/img/mark-offwhite.svg" alt=""></span>
+          <p class="subj">Induction</p><h3>Odd Numbers and Squares</h3><p>Adding the first few odd numbers keeps landing on perfect squares. Pliny wants to know whether it can be trusted.</p><span class="open">Open this letter</span></a>
       </div>
     </div>
   </section>
 
-  <section class="band deep" id="letter">
-    <div class="wrap sample">
-      <div>
-        <p class="eyebrow">A first letter</p>
-        <h2>This is how it begins.</h2>
-        <p class="intro" style="margin-bottom:2rem">Every correspondence opens with a letter like this one, addressed to you by name.</p>
-        <a class="btn" href="/desk.html">Write back to Pliny</a>
+  <section class="section deep" id="first-letter">
+    <div class="wrap scene">
+      <div class="copy reveal">
+        <p class="section-no">III · A first letter</p>
+        <h2>This is how <em>it begins.</em></h2>
+        <p>Every correspondence opens with a letter like this one, addressed to you by name. Read it slowly. Then pick up a pencil.</p>
+        <a class="btn" href="/desk.html">Write back to Pliny <span class="arrow">→</span></a>
       </div>
-      <article class="paper letter">
-        <div class="letter-head"><span class="who">From Pliny</span><time>A Board of Dominoes</time></div>
-        <div class="body">Dear friend,
+      <div class="pile reveal d1">
+        <div class="sheet a"></div><div class="sheet b"></div>
+        <article class="paper letter">
+          <div class="letter-head"><span class="who">From Pliny</span><time>A Board of Dominoes</time></div>
+          <div class="body">Dear friend,
 
 Forgive me for beginning in the middle of something, but I have been at it all morning and would like some company.
 
-I have a narrow board, two squares tall and some number of squares long, and a box of dominoes, each exactly the size of two squares. I have been counting the ways to cover a board completely, with no overlaps and nothing hanging off the edge. A board one square long can be covered in only one way. A board two squares long allows two ways. A board three squares long, I count three.
+I have a narrow board, two squares tall and some number of squares long, and a box of dominoes, each exactly the size of two squares. A board one square long can be covered in only one way. A board two squares long allows two ways. A board three squares long, I count three.
 
 I stopped there, because I had begun to suspect what the next number would be, and I did not want a box of dominoes to tell me I was wrong before I had a reason for my suspicion.
 
@@ -114,33 +125,52 @@ Take your time. I am in no hurry.
 
 Yours,
 Pliny</div>
-        <div class="seal"><img src="/assets/img/mark-offwhite.svg" alt=""></div>
-      </article>
+          <div class="seal"><img src="/assets/img/mark-offwhite.svg" alt=""></div>
+        </article>
+      </div>
     </div>
   </section>
 
-  <section class="band">
-    <div class="wrap slow">
-      <div>
-        <p class="eyebrow">Good to know</p>
-        <h2>The small print, kept small.</h2>
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <div><p class="section-no">IV · Good to know</p><h2 class="reveal">The small print, <em>kept small.</em></h2></div>
       </div>
-      <div>
-        <p><strong>Who writes the letters?</strong> Pliny is an AI correspondent, written to follow your reasoning rather than replace it.</p>
-        <p><strong>Who is it for?</strong> Curious adults (18+): students, teachers, and anyone who misses doing mathematics for its own sake.</p>
-        <p><strong>What does it cost?</strong> Nothing while Pliny is in beta.</p>
-        <p><strong>How do I sign in?</strong> With your Cicero account. If you don't have one, entering your email creates it. Cicero is Pliny's sister: an apprenticeship in mathematical proof.</p>
-        <p><strong>Your letters</strong> are private to you. Read the <a href="/privacy.html">privacy note</a>.</p>
-      </div>
+      <dl class="faq">
+        <div class="reveal"><dt>Who writes the letters?</dt><dd>Pliny is an AI correspondent, written to follow your reasoning rather than replace it.</dd></div>
+        <div class="reveal d1"><dt>Who is it for?</dt><dd>Curious adults (18+): students, teachers, and anyone who misses doing mathematics for its own sake.</dd></div>
+        <div class="reveal"><dt>What does it cost?</dt><dd>Nothing while Pliny is in beta.</dd></div>
+        <div class="reveal d1"><dt>How do I sign in?</dt><dd>With your Cicero account, Pliny's sister: an apprenticeship in mathematical proof. No account yet? Cicero makes one in a moment.</dd></div>
+        <div class="reveal"><dt>Are my letters private?</dt><dd>Yes. Only you can read them. See the <a href="/privacy.html">privacy note</a>.</dd></div>
+        <div class="reveal d1"><dt>How long does a correspondence last?</dt><dd>As long as the thinking does. Close it whenever you like, and keep the letters.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="closing">
+    <img class="coin-bg" src="/assets/img/mark-offwhite.svg" alt="">
+    <div class="wrap">
+      <p class="eyebrow">Your desk is ready</p>
+      <h2 class="reveal">Write <em>back.</em></h2>
+      <p class="reveal d1">One question, a few quiet days, and the slow pleasure of working something out yourself.</p>
+      <a class="btn reveal d2" href="/desk.html">Begin a correspondence <span class="arrow">→</span></a>
     </div>
   </section>
 </main>
 
 <footer class="site-foot">
   <div class="wrap">
-    <span>Pliny, a Fedoruk product.</span>
+    <div class="brand"><img src="/assets/img/lockup-offwhite.svg" alt="Pliny"><p>Pliny, a Fedoruk product. Mathematics, one letter at a time.</p></div>
     <nav aria-label="Footer"><a href="/desk.html">Your desk</a><a href="/privacy.html">Privacy</a><a href="https://cicero.fedoruk.ca">Cicero</a><a href="https://fedoruk.ca">Fedoruk</a></nav>
   </div>
 </footer>
+<script>
+  (() => {
+    const els = document.querySelectorAll(".reveal");
+    if (!("IntersectionObserver" in window)) { els.forEach(e => e.classList.add("in")); return; }
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+    els.forEach(e => io.observe(e));
+  })();
+</script>
 </body>
 </html>
