@@ -1,6 +1,6 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js";
+import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=d994c7c";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
