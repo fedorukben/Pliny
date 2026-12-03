@@ -1,6 +1,6 @@
 // Pliny — the writing desk. Signs in with a Cicero account (same Supabase project).
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=6305153";
+import { stampsFor, stampHTML, iconHTML, byNo, RARITY, POOL } from "./stamps.js?v=6305845";
 
 const C = window.PLINY_CONFIG;
 const sb = createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "pliny-auth" } });
@@ -74,6 +74,39 @@ function stampRow(th) {
   });
   return row;
 }
+// A problem shared by a friend: problem.html leaves {number, code} here before sending people to the desk.
+function beginPending() { try { return JSON.parse(store.get("pliny-begin") || "null"); } catch { return null; } }
+
+// "Something wrong with this letter?": goes to the postmaster's desk.
+function reportLink(l) {
+  return h("p", { class: "report-link" }, h("button", { type: "button", class: "linkish", onclick: () => openReport(l) }, "Something wrong with this letter?"));
+}
+function openReport(l) {
+  const dlg = document.getElementById("report"), form = document.getElementById("report-form"), err = document.getElementById("report-err");
+  form.reset(); err.hidden = true; form.querySelector("button[type=submit]").disabled = false;
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const reason = form.querySelector("input[name=reason]:checked")?.value;
+    if (!reason) { err.textContent = "Choose what went wrong."; err.hidden = false; return; }
+    form.querySelector("button[type=submit]").disabled = true;
+    const { error } = await sb.rpc("pliny_report", { p_letter: l.id, p_reason: reason, p_note: document.getElementById("report-note").value });
+    if (error) { err.textContent = friendly(error); err.hidden = false; form.querySelector("button[type=submit]").disabled = false; return; }
+    dlg.close(); toast("Thank you. The postmaster will read it.");
+  };
+  dlg.showModal();
+}
+// Share a problem: a link that shows a friend the problem and who sent it.
+async function shareProblem(tp, btn) {
+  btn.disabled = true;
+  const { data: code, error } = await sb.rpc("pliny_invite", { p_number: tp.number });
+  btn.disabled = false;
+  if (error) { toast(friendly(error)); return; }
+  const url = `${location.origin}/problem.html?i=${encodeURIComponent(code)}`;
+  const text = `I'm writing to Pliny about problem N° ${tp.number}, ${tp.title}. Try it too?`;
+  if (navigator.share) { try { await navigator.share({ title: `Pliny · N° ${tp.number}`, text, url }); return; } catch (e) { if (e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); toast("Link copied. Send it to a friend."); }
+  catch { prompt("Copy this link and send it to a friend:", url); }
+}
 function toast(msg) {
   let t = document.getElementById("toast");
   if (!t) { t = h("div", { id: "toast", role: "status" }); document.body.append(t); }
@@ -107,7 +140,10 @@ async function boot() {
   S.member = m;
   if (!m || !m.adult_confirmed) return renderSetup();
   document.getElementById("who").textContent = m.name;
+  sb.rpc("pliny_is_admin").then(({ data }) => { document.getElementById("admin-link").hidden = !data; });
   await loadDesk();
+  const pending = beginPending();
+  if (pending?.number) openNewThread(pending.number);
 }
 boot();
 
@@ -249,13 +285,14 @@ async function showThread(id) {
   const letterEls = letters.map(l => {
     const mine = l.author === "student";
     if (l.kind === "postcard") return h("article", { class: "postcard", id: "l-" + l.id },
-      h("div", { class: "pc-text" }, h("div", { class: "letter-head" }, h("span", { class: "who" }, "A postcard from Pliny"), h("time", { datetime: l.deliver_at }, fmt(l.deliver_at))), h("div", { class: "body" }, l.body)),
+      h("div", { class: "pc-text" }, h("div", { class: "letter-head" }, h("span", { class: "who" }, "A postcard from Pliny"), h("time", { datetime: l.deliver_at }, fmt(l.deliver_at))), h("div", { class: "body" }, l.body), reportLink(l)),
       h("div", { class: "pc-side", "aria-hidden": "true" }, h("div", { class: "pc-stamp" }, h("img", { src: "/assets/img/mark-offwhite.svg", alt: "" })), h("div", { class: "pc-lines" }, h("i"), h("i"), h("i"))));
     return h("article", { class: "paper letter" + (mine ? " mine" : ""), id: "l-" + l.id },
       h("div", { class: "letter-head" }, h("span", { class: "who" }, mine ? "Your letter" : "From Pliny"), h("time", { datetime: mine ? l.created_at : l.deliver_at }, fmt(mine ? l.created_at : l.deliver_at))),
       mine && l.stuck ? h("p", { class: "stuck-tag" }, "You said you were stuck") : null,
       h("div", { class: "body" }, l.body),
       (l.photos || []).length ? h("div", { class: "photos" }, l.photos.map(p => urls[p] ? h("a", { href: urls[p], target: "_blank", rel: "noopener" }, h("img", { src: urls[p], alt: "Photo enclosed with your letter" })) : null)) : null,
+      mine ? null : reportLink(l),
       mine ? null : h("div", { class: "seal", "aria-hidden": "true" }, h("img", { src: "/assets/img/mark-offwhite.svg", alt: "" })));
   });
 
@@ -272,6 +309,7 @@ async function showThread(id) {
         h("span", {}, `Begun ${fmtShort(th.created_at)}`),
         th.status === "open" ? stampRow(th) : null,
         h("a", { href: `/collection.html?t=${th.id}`, target: "_blank" }, "Bound collection"),
+        h("button", { type: "button", class: "linkish", onclick: ev => shareProblem(tp, ev.currentTarget) }, "Share this problem"),
         th.status === "open" ? h("button", { class: "linkish", onclick: () => closeThread(th) }, "Close this correspondence") : null)),
     h("div", { class: "stack" }, letterEls, tail))));
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
@@ -403,7 +441,7 @@ async function toJpeg(file) {
 // ---------- new correspondence ----------
 // The problems are numbered 1 to 150 so people can refer to them ("I'm on N° 42"). Offer the next few
 // you haven't begun, a way to jump to any number, a surprise, and the whole list.
-function openNewThread() {
+function openNewThread(preset = null) {
   const dlg = document.getElementById("new-thread"), pick = document.getElementById("topic-pick"), err = document.getElementById("new-err");
   err.hidden = true;
   const begun = new Set(S.threads.map(t => t.topic_slug));
@@ -414,6 +452,8 @@ function openNewThread() {
     err.hidden = true; if (btn) btn.disabled = true;
     const { data, error } = await sb.rpc("pliny_start", { p_number: t.number });
     if (error) { err.textContent = friendly(error); err.hidden = false; if (btn) btn.disabled = false; return; }
+    const pending = beginPending();
+    if (pending?.number === t.number) { if (pending.code) sb.rpc("pliny_invite_begun", { p_code: pending.code }); store.set("pliny-begin", null); }
     dlg.close(); location.hash = data; await loadDesk();
   };
   const card = t => h("button", { type: "button", class: "pick-card", disabled: openSlugs.has(t.slug) || full, onclick: ev => begin(t, ev.currentTarget) },
@@ -439,6 +479,8 @@ function openNewThread() {
     h("details", { class: "browse" }, h("summary", {}, `Browse all ${S.topics.length}`),
       h("ol", { class: "browse-list" }, S.topics.map(t => h("li", {}, h("button", { type: "button", disabled: openSlugs.has(t.slug) || full, title: t.blurb, onclick: ev => begin(t, ev.currentTarget) },
         h("span", { class: "no" }, `N° ${t.number}`), h("span", {}, t.title), begun.has(t.slug) ? h("span", { class: "seen" }, openSlugs.has(t.slug) ? "open" : "begun before") : null)))))].filter(Boolean));
+  if (preset) { num.value = String(preset); showNum(); setTimeout(() => preview.scrollIntoView({ block: "nearest" }), 50); }
+  dlg.addEventListener("close", () => store.set("pliny-begin", null), { once: true });
   if (!dlg.open) dlg.showModal();
 }
 async function closeThread(th) {

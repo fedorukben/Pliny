@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="/assets/css/pliny.css?v=6305153">
+<link rel="stylesheet" href="/assets/css/pliny.css?v=6305845">
 <script src="/assets/js/config.js"></script>
 </head>
 <body>
@@ -22,6 +22,7 @@
   <nav aria-label="Account" id="acct" hidden>
     <span id="who" class="hide-sm" style="color:var(--off)"></span>
     <a href="/album.html">Album</a>
+    <a href="/admin.html" id="admin-link" hidden>Postmaster</a>
     <button id="open-settings">Settings</button>
     <button class="pill" id="sign-out">Sign out</button>
   </nav>
@@ -46,6 +47,23 @@
   </form>
 </dialog>
 
+<dialog id="report">
+  <form class="paper card" id="report-form">
+    <h2>Something wrong?</h2>
+    <p>Pliny should never hand you the answer, get the mathematics wrong, or be unkind. Tell the postmaster what happened and they'll read this letter.</p>
+    <fieldset class="reasons">
+      <legend class="vh">What went wrong</legend>
+      <label class="check"><input type="radio" name="reason" value="answer"> <span>It gave away the answer</span></label>
+      <label class="check"><input type="radio" name="reason" value="wrong"> <span>The mathematics is wrong</span></label>
+      <label class="check"><input type="radio" name="reason" value="tone"> <span>It was unkind or inappropriate</span></label>
+      <label class="check"><input type="radio" name="reason" value="other"> <span>Something else</span></label>
+    </fieldset>
+    <div class="field"><label for="report-note">Anything to add? (optional)</label><textarea id="report-note" maxlength="1000" rows="3"></textarea></div>
+    <p class="err" id="report-err" hidden></p>
+    <div class="row" style="display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.4rem"><button class="btn" type="submit">Send report</button><button class="btn ghost" type="button" onclick="this.closest('dialog').close()">Cancel</button></div>
+  </form>
+</dialog>
+
 <dialog id="new-thread">
   <div class="paper card">
     <h2>Begin a correspondence</h2>
@@ -56,6 +74,6 @@
   </div>
 </dialog>
 
-<script type="module" src="/assets/js/desk.js?v=6305153"></script>
+<script type="module" src="/assets/js/desk.js?v=6305845"></script>
 </body>
 </html>

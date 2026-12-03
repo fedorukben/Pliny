@@ -3,7 +3,9 @@
 //      dated to arrive when the thread's reply_due_at says (set by pliny_send from the person's chosen post);
 //      if they said they were stuck, also writes a short postcard with a nudge, due the next morning;
 //   2. emails "a letter has arrived" when a reply's delivery time passes;
-//   3. sends one gentle note when a student has not written back for nine days.
+//   3. sends one gentle note when a student has not written back for nine days;
+//   4. logs what each letter cost, pauses writing when the month's spending ceiling is reached (and emails the admin once),
+//      and emails the admin about new reports from the "Something wrong with this letter?" button.
 // Env (Edge Functions → Secrets): ANTHROPIC_API_KEY, RESEND_API_KEY,
 //   optional PLINY_FROM (default "Pliny <pliny@notify.fedoruk.ca>"), PLINY_SITE (default https://pliny.fedoruk.ca),
 //   PLINY_MODEL (default claude-sonnet-5-5). For fast testing, insert ('test_minutes','5') into public.pliny_config.
@@ -16,6 +18,7 @@ const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
 const SITE = env("PLINY_SITE", "https://pliny.fedoruk.ca");
 const FROM = env("PLINY_FROM", "Pliny <pliny@notify.fedoruk.ca>");
 const MODEL = env("PLINY_MODEL", "claude-sonnet-5-5");
+const PRICE = { in: 3, out: 15, spent: 0 }; // per million tokens; overwritten from pliny_config each run
 
 type Topic = { number: number; title: string; notes: string };
 const SYSTEM = (name: string, topic: Topic) => `You are Pliny, who writes letters about mathematics to one person, ${name}. This correspondence is problem N° ${topic.number}, "${topic.title}". You are not a tutor and not a chat assistant. You are an unhurried, curious correspondent who trusts ${name} completely to find things out for themselves.
@@ -71,7 +74,7 @@ async function compose(threadId: string, kind: "letter" | "postcard") {
   const [{ data: topic }, { data: member }, { data: letters }] = await Promise.all([
     db.from("pliny_topics").select("number,title,notes").eq("slug", th.topic_slug).single(),
     db.from("pliny_members").select("name").eq("user_id", th.user_id).single(),
-    db.from("pliny_letters").select("id,author,kind,stuck,body,photos,created_at,deliver_at").eq("thread_id", threadId).order("created_at"),
+    db.from("pliny_letters").select("id,author,kind,stuck,body,photos,created_at,deliver_at").eq("thread_id", threadId).eq("withdrawn", false).order("created_at"),
   ]);
   if (!topic || !member || !letters?.length) return;
   const messages: { role: string; content: unknown }[] = [{ role: "user", content: "(The correspondence begins. Write your opening letter.)" }];
@@ -92,6 +95,12 @@ async function compose(threadId: string, kind: "letter" | "postcard") {
     body: JSON.stringify({ model: MODEL, max_tokens: kind === "postcard" ? 500 : 2000, system, messages }),
   });
   const data = await r.json();
+  if (data?.usage) {
+    const i = data.usage.input_tokens || 0, o = data.usage.output_tokens || 0;
+    const cost = (i * PRICE.in + o * PRICE.out) / 1e6;
+    PRICE.spent += cost;
+    await db.from("pliny_usage").insert({ thread_id: threadId, kind, model: MODEL, input_tokens: i, output_tokens: o, cost_usd: cost.toFixed(5) });
+  }
   const text = (data?.content || []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("\n").trim();
   if (!r.ok || !text) {
     console.error("compose failed", kind, threadId, r.status, JSON.stringify(data).slice(0, 500));
@@ -136,16 +145,46 @@ async function emailOf(uid: string) {
 Deno.serve(async req => {
   const { data: secret } = await db.rpc("pliny_cron_secret");
   if (!secret || req.headers.get("x-pliny-secret") !== secret) return new Response("Not allowed", { status: 401 });
-  const log: Record<string, number> = { postcards: 0, composed: 0, notified: 0, nudged: 0 };
+  const log: Record<string, number | string> = { postcards: 0, composed: 0, notified: 0, nudged: 0, reports: 0 };
+  const { data: cfg } = await db.rpc("pliny_postman_settings");
+  PRICE.in = Number(cfg?.price_in ?? 3); PRICE.out = Number(cfg?.price_out ?? 15); PRICE.spent = Number(cfg?.spend ?? 0);
+  const budget = Number(cfg?.budget ?? 25), admin = cfg?.admin_email || "";
+  const overBudget = () => budget > 0 && PRICE.spent >= budget;
+  const paused = cfg?.paused === "yes";
 
   // 1. Postcards first (someone is stuck), then full letters, for letters whose recall window has closed.
-  const { data: cards } = await db.rpc("pliny_postcard_threads");
-  for (const w of (cards || []).slice(0, 8)) { await compose(w.thread_id, "postcard"); log.postcards = (log.postcards || 0) + 1; }
-  const { data: waiting } = await db.rpc("pliny_waiting_threads");
-  for (const w of (waiting || []).slice(0, 8)) { await compose(w.thread_id, "letter"); log.composed++; }
+  //    Nothing is written while paused or once this month's spending ceiling is reached; letters simply wait.
+  if (!paused && !overBudget()) {
+    const { data: cards } = await db.rpc("pliny_postcard_threads");
+    for (const w of (cards || []).slice(0, 8)) { if (overBudget()) break; await compose(w.thread_id, "postcard"); (log.postcards as number)++; }
+    const { data: waiting } = await db.rpc("pliny_waiting_threads");
+    for (const w of (waiting || []).slice(0, 8)) { if (overBudget()) break; await compose(w.thread_id, "letter"); (log.composed as number)++; }
+  }
+  log.spend = PRICE.spent.toFixed(2);
+  if (overBudget()) {
+    log.paused = "budget";
+    const month = new Date().toISOString().slice(0, 7);
+    if (admin && cfg?.budget_alert !== month) {
+      await sendEmail(admin, "Pliny has paused: monthly ceiling reached",
+        emailHtml("Pliny has paused.", `This month's estimated spending ($${PRICE.spent.toFixed(2)}) has reached the ceiling of $${budget}. Letters are waiting, not lost. Raise the ceiling on the postmaster's desk to resume.`, "Open the postmaster's desk", `${SITE}/admin.html`),
+        `Pliny has paused. This month's estimated spending ($${PRICE.spent.toFixed(2)}) reached the ceiling of $${budget}. Letters are waiting, not lost. Raise the ceiling at ${SITE}/admin.html`);
+      await db.from("pliny_config").upsert({ key: "budget_alert_month", value: month });
+    }
+  }
+
+  // 1b. Tell the admin about new reports.
+  const { data: reports } = await db.from("pliny_reports").select("id,reason,note").is("notified_at", null).limit(20);
+  if (reports?.length && admin) {
+    const label: Record<string, string> = { answer: "gave away the answer", wrong: "has a mathematical mistake", tone: "unkind or inappropriate", other: "something else" };
+    const lines = reports.map(r => `• ${label[r.reason] || r.reason}${r.note ? `: "${String(r.note).slice(0, 160)}"` : ""}`).join("\n");
+    await sendEmail(admin, `Pliny: ${reports.length} letter${reports.length === 1 ? "" : "s"} reported`,
+      emailHtml(`${reports.length} letter${reports.length === 1 ? " was" : "s were"} reported.`, lines.replace(/\n/g, "  "), "Open the postmaster's desk", `${SITE}/admin.html`),
+      `${lines}\n\n${SITE}/admin.html`);
+  }
+  if (reports?.length) { await db.from("pliny_reports").update({ notified_at: new Date().toISOString() }).in("id", reports.map(r => r.id)); log.reports = reports.length; }
 
   // 2. Notify for letters whose delivery time has passed.
-  const { data: due } = await db.from("pliny_letters").select("id,thread_id,user_id,kind").eq("author", "pliny").is("notified_at", null).lte("deliver_at", new Date().toISOString()).limit(50);
+  const { data: due } = await db.from("pliny_letters").select("id,thread_id,user_id,kind").eq("author", "pliny").eq("withdrawn", false).is("notified_at", null).lte("deliver_at", new Date().toISOString()).limit(50);
   for (const l of due || []) {
     const [{ data: m }, { data: th }] = await Promise.all([
       db.from("pliny_members").select("name,email_notices").eq("user_id", l.user_id).single(),
@@ -164,7 +203,7 @@ Deno.serve(async req => {
         `Dear ${m!.name},\n\n${card ? `Pliny sent a short postcard about ${title}. The full letter is still on its way.` : `Pliny has replied in ${title}. Read it when you have a quiet moment.`}\n${link}\n\nPliny, a Fedoruk product`);
     }
     await db.from("pliny_letters").update({ notified_at: new Date().toISOString() }).eq("id", l.id);
-    log.notified++;
+    (log.notified as number)++;
   }
 
   // 3. One gentle nudge after nine quiet days.
@@ -179,7 +218,7 @@ Deno.serve(async req => {
         `Dear ${m!.name},\n\nPliny's last letter is waiting on your desk. There is no hurry at all; a half-formed thought is a fine thing to send.\n${link}\n\nPliny, a Fedoruk product`);
     }
     await db.from("pliny_threads").update({ nudged_at: new Date().toISOString() }).eq("id", q.thread_id);
-    log.nudged++;
+    (log.nudged as number)++;
   }
   return new Response(JSON.stringify(log), { headers: { "content-type": "application/json" } });
 });

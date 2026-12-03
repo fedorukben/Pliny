@@ -33,6 +33,17 @@ supabase/functions/pliny-postman/index.ts   The postman (Edge Function)
 
 Pliny's voice and rules are in the system prompt in `pliny-postman/index.ts`. The schema is `supabase/pliny.sql` followed by `supabase/pliny_v2.sql`.
 
+## Limits, reports and the postmaster's desk
+
+- **Limits:** each person can send `letters_per_day` letters a day (default 6), and at most `new_members_per_day` new desks open each day (default 40). Both are enforced in the database.
+- **Spending ceiling:** the postman logs the tokens and estimated cost of every letter in `pliny_usage`. When the month's estimate reaches `monthly_budget_usd` (default $25), it stops writing (letters wait) and emails `admin_email` once. Prices per million tokens are settings too; check them against Anthropic's current pricing.
+- **Reports:** every letter from Pliny has "Something wrong with this letter?". Reports are emailed to the admin and listed on `/admin.html`.
+- **Postmaster's desk (`/admin.html`):** for accounts in `pliny_admins`. Shows activity and spending, reports and failed letters; can read only reported or failed correspondences (with the private notes), have Pliny rewrite its latest letter, withdraw an older one, retry a failed one, pause the postman and change every limit.
+
+## Sharing a problem
+
+"Share this problem" on the desk makes a link (`/problem.html?i=CODE`) that shows the problem and the sender's first name. "Begin" sends the friend to the desk with that number ready to start. `pliny_invites` counts how often each link is opened and begun.
+
 ## The 150 problems
 
 Problems are numbered N° 1 to N° 150 and deliberately not labelled by subject. `problems/PROBLEMS.md` lists the numbers, titles and blurbs. The opening letters and **private notes (destinations, answers, hints)** live only in the `pliny_topics` table, never in this public repo: browsers can read every column of that table except `notes`. Keep the full source (Ben has it as `Pliny-150-Problems.md`) somewhere private.

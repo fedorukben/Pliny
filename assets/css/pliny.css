@@ -466,6 +466,71 @@ dialog::backdrop { background: rgba(20, 8, 22, .75); backdrop-filter: blur(3px);
 .mount .hole .marks i { width: 7px; height: 7px; background: rgba(217,180,90,.55); transform: rotate(45deg); display: block; }
 .mount.missing.r-rare .hole, .mount.missing.r-veryrare .hole { border-color: rgba(217,180,90,.35); }
 
+/* ---------- report a letter ---------- */
+.report-link { margin: 1.6rem 0 0; font-size: .9rem; }
+.report-link .linkish { color: var(--muted-ink); opacity: .75; }
+.report-link .linkish:hover { opacity: 1; }
+.postcard .report-link { margin-top: 1rem; }
+#report .reasons { border: 0; padding: 0; margin: 0 0 1.2rem; display: grid; gap: .55rem; }
+#report .check { font-size: 1.05rem; }
+.field textarea { font: inherit; font-size: 1.05rem; color: var(--aub); background: rgba(255,255,255,.45); border: 0; border-bottom: 1px solid var(--aub); padding: .6rem .3rem; resize: vertical; }
+#report .row { display: flex; gap: .8rem; flex-wrap: wrap; }
+
+/* ---------- a shared problem ---------- */
+.invite { max-width: 44rem; padding-top: clamp(2rem, 7vw, 5rem); padding-bottom: 4rem; }
+.invite-card { position: relative; padding: clamp(2rem, 6vw, 3.6rem); transform: rotate(-.6deg); }
+.invite-card h1 { font-weight: 400; font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.05; margin: 0 0 1.2rem; }
+.invite-card .inv-no { font-family: var(--display); font-size: 1rem; letter-spacing: .3em; margin: .4rem 0 .6rem; }
+.invite-card .inv-blurb { font-size: 1.3rem; line-height: 1.5; font-style: italic; margin: 0 0 1.4rem; }
+.invite-card .inv-from { color: var(--muted-ink); margin: 0 0 1.8rem; }
+.invite-card .row { display: flex; flex-wrap: wrap; gap: 1rem 1.6rem; align-items: center; }
+.invite-card .linkish { color: var(--muted-ink); }
+.invite-card .seal { position: absolute; right: clamp(1rem, 4vw, 2.6rem); bottom: -1.8rem; width: 4rem; height: 4rem; border-radius: 50%; background: var(--aub); display: grid; place-items: center; box-shadow: 0 6px 14px rgba(0,0,0,.35), inset 0 0 0 3px rgba(232,220,203,.16); }
+.invite-card .seal img { width: 62%; }
+.invite-how { color: var(--muted); max-width: 36rem; margin: 3rem auto 0; text-align: center; font-size: 1.08rem; }
+
+/* ---------- the postmaster's desk ---------- */
+.pm { padding-bottom: 4rem; }
+.pm-head { padding: clamp(2rem, 5vw, 3.4rem) 0 1.6rem; }
+.pm-head h1 { font-weight: 400; font-size: clamp(2.2rem, 5vw, 3.4rem); margin: 0; }
+.pm-banner { margin-top: 1.4rem; border: 1px solid #D9B45A; padding: 1rem 1.2rem; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.pm-banner p { margin: 0; color: #F0D58C; }
+.pm-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; margin-bottom: 2.6rem; }
+.pm-tile { border: 1px solid rgba(232,220,203,.16); padding: 1.1rem 1.2rem; display: flex; flex-direction: column; gap: .2rem; }
+.pm-tile b { font-weight: 400; font-size: 2.2rem; line-height: 1; color: var(--off); }
+.pm-tile span { color: var(--muted); }
+.pm-tile small { color: var(--muted); opacity: .75; font-size: .9rem; }
+.pm-tile.wide { grid-column: 1 / -1; }
+.pm-tile .bar { height: 4px; background: rgba(232,220,203,.14); margin-top: .7rem; }
+.pm-tile .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--off), #D9B45A); }
+.pm-sec { margin-bottom: 2.8rem; }
+.pm-sec h2 { font-family: var(--display); font-weight: 500; font-size: .8rem; letter-spacing: .3em; text-transform: uppercase; color: var(--muted); margin: 0 0 1rem; }
+.pm-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; }
+.pm-item { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; border: 1px solid rgba(232,220,203,.12); padding: 1rem 1.2rem; color: var(--muted); }
+.pm-item.open { border-color: rgba(232,220,203,.35); color: var(--off); }
+.pm-item p { margin: 0; }
+.pm-item .pm-note { font-style: italic; margin-top: .3rem; }
+.pm-item .pm-res { font-size: .92rem; margin-top: .3rem; color: var(--muted); }
+.pm-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.pm-actions .btn { padding: .55rem .9rem; font-size: .7rem; }
+.pm-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem 1.4rem; max-width: 56rem; }
+.pm-settings label { display: flex; flex-direction: column; gap: .35rem; color: var(--muted); font-size: .95rem; }
+.pm-settings input { font: inherit; color: var(--off); background: rgba(232,220,203,.06); border: 0; border-bottom: 1px solid rgba(232,220,203,.35); padding: .55rem .4rem; }
+.pm-settings .row { grid-column: 1 / -1; display: flex; gap: .8rem; flex-wrap: wrap; }
+#pm-thread .card { max-width: 46rem; max-height: 88vh; overflow: auto; }
+.pm-thread-head { display: flex; justify-content: space-between; gap: 1rem; align-items: flex-start; }
+.pm-thread-head h2 { margin: 0; }
+.pm-notes { margin: 1rem 0 1.4rem; border-left: 2px solid var(--rule-ink); padding: .2rem 0 .2rem 1rem; }
+.pm-notes summary { cursor: pointer; font-family: var(--display); font-size: .72rem; letter-spacing: .2em; text-transform: uppercase; color: var(--muted-ink); }
+.pm-letters { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.pm-letter { border: 1px solid var(--rule-ink); padding: 1rem 1.1rem; }
+.pm-letter.student { background: rgba(255,255,255,.35); }
+.pm-letter.focus { border-color: var(--aub); box-shadow: 0 0 0 2px var(--aub); }
+.pm-letter.withdrawn { opacity: .5; }
+.pm-letter .pm-meta { margin: 0 0 .5rem; font-size: .85rem; color: var(--muted-ink); font-family: var(--display); letter-spacing: .08em; }
+.pm-letter .pm-body { white-space: pre-wrap; font-size: 1.02rem; line-height: 1.55; }
+.pm-letter .pm-actions { margin-top: .8rem; }
+
 /* ---------- footer ---------- */
 .site-foot { border-top: 1px solid var(--rule); padding: 4rem 0 3.4rem; color: var(--muted); font-size: 1rem; background: var(--aub-deep); }
 .site-foot .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem 3rem; align-items: end; }
